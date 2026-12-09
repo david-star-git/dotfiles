@@ -1,0 +1,27 @@
+/* userChrome.css : macglass for LibreWolf. Colors come from palette.css
+   (generated). Needs toolkit.legacyUserProfileCustomizations.stylesheets,
+   which librewolf.overrides.cfg sets. */
+@import url("palette.css");
+
+:root {
+  --toolbar-bgcolor: var(--mg-mantle) !important;
+  --toolbar-color: var(--mg-fg) !important;
+  --lwt-accent-color: var(--mg-bg) !important;
+  --lwt-text-color: var(--mg-fg) !important;
+  --tab-selected-bgcolor: var(--mg-graphite) !important;
+  --tab-selected-textcolor: var(--mg-fg) !important;
+  --urlbar-box-bgcolor: var(--mg-surface0) !important;
+  --arrowpanel-background: var(--mg-glass) !important;
+  --arrowpanel-color: var(--mg-fg) !important;
+  --arrowpanel-border-color: var(--mg-line) !important;
+  --focus-outline-color: var(--mg-green) !important;
+  --toolbarbutton-border-radius: 8px !important;
+  --tab-border-radius: 10px !important;
+}
+
+#navigator-toolbox { border-bottom: 1px solid var(--mg-line) !important; }
+.tab-background { border-radius: 10px !important; margin-block: 3px !important; }
+.tab-background[selected] { background: var(--mg-graphite) !important; box-shadow: none !important; }
+#urlbar-background { border-radius: 10px !important; border: 1px solid var(--mg-line) !important; }
+#urlbar[focused] > #urlbar-background { border-color: var(--mg-green) !important; }
+#PersonalToolbar { background: var(--mg-bg) !important; }

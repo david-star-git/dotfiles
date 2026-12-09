@@ -1,0 +1,10 @@
+[Unit]
+Description=Apply macglass battery charge thresholds
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/macglass-charge-limit apply
+
+[Install]
+WantedBy=multi-user.target

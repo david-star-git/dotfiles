@@ -1,0 +1,3 @@
+# Re-apply the charge thresholds when a battery appears (hot-swapping the
+# external ThinkPad battery resets its firmware thresholds).
+ACTION=="add", SUBSYSTEM=="power_supply", KERNEL=="BAT*", RUN+="/usr/local/bin/macglass-charge-limit apply"

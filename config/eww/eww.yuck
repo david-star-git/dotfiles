@@ -1,131 +1,201 @@
-;; Custom Scripts
+;; eww.yuck : macglass bar, Control Center, calendar.
+;; Icons are Nerd Font (Symbols Nerd Font Mono) Material Design glyphs.
+;; Style lives in eww.scss, colors in palette.scss (generated).
 
-(deflisten windows "./scripts/bin/hyprland-activewindow _")
+(defvar cc_open false)
+(defvar sound_open false)
 
-;; System info (CLI)
+;; ---------------------------------------------------------------- data
+(deflisten workspaces :initial "[]" "~/.config/eww/scripts/listen.sh workspaces")
+(deflisten title      :initial ""   "~/.config/eww/scripts/listen.sh title")
+(deflisten volume     :initial "{\"vol\":0,\"muted\":false,\"icon\":\"󰖁\"}" "~/.config/eww/scripts/listen.sh volume")
+(deflisten media      :initial "{\"active\":false,\"status\":\"\",\"artist\":\"\",\"title\":\"\",\"art\":\"\"}" "~/.config/eww/scripts/listen.sh media")
 
-(defpoll wifi_name :interval "1s" "nmcli -t -f name connection show --active | head -1")
-(defpoll wifi_state :interval "3s" "scripts/wifi-reconcile.sh")
-(defpoll bt_state :interval "3s" "scripts/bluetooth-reconcile.sh")
-(defpoll bt_status :interval "3s" "scripts/bluetooth-status.sh")
-(defpoll hotspot_state :interval "3s" "scripts/hotspot-reconcile.sh")
-(defpoll hotspot_status :interval "3s" "scripts/hotspot-status.sh")
-(defpoll wifi_strength :interval "1s" "nmcli -f IN-USE,SIGNAL device wifi | awk '/^\*/{if (NR!=1) {print $2}}'")
-(defpoll hour :interval "1s" "date '+%a %b %_d %_H:%M'")
+(defpoll clock    :interval "10s" :initial "" "date '+%a %-d %b  %H:%M'")
+(defpoll battery  :interval "15s" :initial "{\"pct\":0,\"charging\":false,\"plugged\":false,\"eta\":\"\",\"icon\":\"󰁹\",\"bats\":[]}" "~/.config/eww/scripts/status.sh battery")
+(defpoll wwan     :interval "20s" :initial "{\"present\":false}" "~/.config/eww/scripts/status.sh wwan")
+(defpoll wifi     :interval "8s"  :initial "{\"enabled\":false,\"connected\":false,\"ssid\":\"\",\"signal\":0,\"icon\":\"󰖪\"}" "~/.config/eww/scripts/status.sh wifi")
 
-;; Notifications (DND), Tor, Airplane — the toggle/reconcile scripts already
-;; write to dnd_state / airplane_state / tor_status via `eww update`; these
-;; polls are what actually keep them live (and self-heal on drift), same
-;; role the -reconcile.sh scripts play for wifi/bt/hotspot above.
-(defpoll dnd_state :interval "3s" "scripts/dnd-reconcile.sh")
-(defpoll airplane_state :interval "3s" "scripts/airplane-reconcile.sh")
-(defpoll tor_status :interval "5s" "scripts/tor-status.sh")
+;; Only while the Control Center is open.
+(defpoll bluetooth  :interval "4s" :run-while cc_open :initial "{\"on\":false,\"device\":\"\"}" "~/.config/eww/scripts/status.sh bluetooth")
+(defpoll airplane   :interval "4s" :run-while cc_open :initial "false" "~/.config/eww/scripts/status.sh airplane")
+(defpoll usage      :interval "60s" :run-while cc_open :initial "{\"text\":\"\"}" "~/.config/eww/scripts/status.sh usage")
+(defpoll bright     :interval "3s" :run-while cc_open :initial "50" "~/.config/eww/scripts/status.sh brightness")
+(defpoll mixer      :interval "2s" :run-while cc_open :initial "[]" "~/.config/eww/scripts/status.sh mixer")
+(defpoll profile    :interval "5s" :run-while cc_open :initial "balanced" "~/.config/eww/scripts/status.sh power")
+(defpoll limit      :interval "6s" :run-while cc_open :initial "{\"supported\":false,\"limit\":100,\"on\":false}" "~/.config/eww/scripts/status.sh limit")
+(defpoll dnd        :interval "3s" :run-while cc_open :initial "false" "~/.config/eww/scripts/status.sh dnd")
+(defpoll night      :interval "3s" :run-while cc_open :initial "false" "~/.config/eww/scripts/status.sh night")
 
-(defpoll brightness :interval "1s" "brightnessctl g")
-(defpoll max_brightness :interval "1s" "brightnessctl m")
+;; ---------------------------------------------------------------- bar
+(defwindow bar
+  :monitor 0
+  :namespace "eww-bar"
+  :stacking "fg"
+  :exclusive true
+  :focusable "none"
+  :geometry (geometry :x "0px" :y "0px" :width "100%" :height "34px" :anchor "top center")
+  (centerbox :class "bar" :orientation "h"
+    (box :class "left" :halign "start" :space-evenly false :spacing 14
+      (workspaces-pills)
+      (label :class "win-title" :limit-width 60 :text title))
+    (eventbox :class "clock-btn" :cursor "pointer"
+              :onclick "~/.config/eww/scripts/popover.sh toggle calendar"
+      (label :class "clock" :text clock))
+    (box :class "right" :halign "end" :space-evenly false :spacing 2
+      (bar-lte)
+      (bar-wifi)
+      (bar-volume)
+      (bar-battery)
+      (eventbox :class "mod cc-btn ${cc_open ? 'active' : ''}" :cursor "pointer"
+                :onclick "~/.config/eww/scripts/popover.sh toggle control-center"
+        (label :class "icon" :text "󰘮")))))
 
-(defpoll volume :interval "1s" "pamixer --get-volume")
-(defpoll battery_name :interval "30s" "upower -e 2>/dev/null | grep -o 'BAT[0-9]*' | head -1")
+(defwidget workspaces-pills []
+  (box :class "workspaces" :space-evenly false :spacing 6 :valign "center"
+    (for ws in workspaces
+      (eventbox :cursor "pointer" :onclick "~/.config/eww/scripts/act.sh ws ${ws.id}"
+        (box :class "ws ${ws.state}")))))
 
-;; State
+(defwidget bar-lte []
+  (box :class "mod lte" :visible {wwan.present} :space-evenly false :spacing 6
+    (label :class "icon ${wwan.registered ? '' : 'off'}" :text "󰢽")
+    (label :class "txt" :visible {wwan.registered} :text "${wwan.carrier != '' ? wwan.carrier : wwan.tech}")
+    (label :class "txt dim" :visible {wwan.locked} :text "SIM locked")))
 
-(defvar control_center_open false)
+(defwidget bar-wifi []
+  (box :class "mod" :space-evenly false
+    (label :class "icon ${wifi.connected ? '' : 'off'}" :text "${wifi.icon}")))
 
-;; Control-center page navigation. "main" is the default view; each
-;; detail view (currently just "wifi") is its own named state — see the
-;; sliding pages structure in control_center.yuck.
-(defvar cc_view "main")
+(defwidget bar-volume []
+  (eventbox :class "mod" :cursor "pointer" :onclick "~/.config/eww/scripts/act.sh mute"
+    (label :class "icon ${volume.muted ? 'off' : ''}" :text "${volume.icon}")))
 
-;; Wi-Fi detail view state
-(defvar wifi_connecting_ssid "")
-(defvar wifi_pw_value "")
-(defvar wifi_pw_visible false)
-(defvar wifi_connect_status "")
-(defvar wifi_scanning false)
-(defpoll wifi_networks :interval "10s" "scripts/wifi-scan.sh")
+(defwidget bar-battery []
+  (box :class "mod battery ${battery.pct <= 15 && !battery.plugged ? 'low' : ''} ${battery.charging ? 'charging' : ''}"
+       :space-evenly false :spacing 5
+    (label :class "icon" :text "${battery.icon}")
+    (label :class "txt" :text "${battery.pct}%")))
 
-;; Bluetooth detail view state. bluetooth-scan.sh pushes bluetooth_nearby
-;; directly (see the script) and returns the paired list as its own
-;; stdout, captured here — one scan burst drives both lists.
-(defvar bluetooth_nearby "[]")
-(defvar bluetooth_scanning false)
-(defpoll bluetooth_paired :interval "15s" "scripts/bluetooth-scan.sh")
+;; ---------------------------------------------------------------- closer
+(defwindow closer
+  :monitor 0
+  :namespace "eww-closer"
+  :stacking "overlay"
+  :exclusive false
+  :focusable "none"
+  :geometry (geometry :x "0px" :y "0px" :width "100%" :height "100%" :anchor "top left")
+  (eventbox :class "closer"
+            :onclick "~/.config/eww/scripts/popover.sh close"
+            :onrightclick "~/.config/eww/scripts/popover.sh close"
+    (box)))
 
-;; Hotspot detail view state. ssid/password values are loaded once when
-;; the view opens (scripts/hotspot-load-config.sh, chained into the
-;; tile's onclick — see tile-row's detail-onclick) rather than polled,
-;; so a background refresh never overwrites what you're mid-typing.
-(defvar hotspot_ssid_value "Hotspot")
-(defvar hotspot_password_value "")
-(defvar hotspot_pw_visible false)
-(defvar hotspot_configure_status "")
-(defvar hotspot_scanning false)
-(defpoll hotspot_clients :interval "5s" "scripts/hotspot-clients.sh")
+;; ---------------------------------------------------------------- calendar
+(defwindow calendar
+  :monitor 0
+  :namespace "eww-calendar"
+  :stacking "overlay"
+  :exclusive false
+  :focusable "none"
+  :geometry (geometry :x "0px" :y "6px" :width "300px" :anchor "top center")
+  (box :class "popover calendar"
+    (calendar :class "cal")))
 
-;; Imports
+;; ---------------------------------------------------------------- Control Center
+(defwindow control-center
+  :monitor 0
+  :namespace "eww-cc"
+  :stacking "overlay"
+  :exclusive false
+  :focusable "none"
+  :geometry (geometry :x "12px" :y "6px" :width "380px" :anchor "top right")
+  (box :class "popover cc" :orientation "v" :space-evenly false :spacing 12
+    (box :class "tiles" :orientation "v" :space-evenly false :spacing 8
+      (box :space-evenly true :spacing 8
+        (tile :icon "${wifi.icon}" :title "Wi-Fi" :sub "${wifi.enabled ? (wifi.connected ? wifi.ssid : 'Not connected') : 'Off'}"
+              :on {wifi.enabled} :action "~/.config/eww/scripts/act.sh wifi" :menu "~/.config/eww/scripts/menus.sh wifi")
+        (tile :icon "󰂯" :title "Bluetooth" :sub "${bluetooth.on ? (bluetooth.device != '' ? bluetooth.device : 'On') : 'Off'}"
+              :on {bluetooth.on} :action "~/.config/eww/scripts/act.sh bluetooth" :menu "~/.config/eww/scripts/menus.sh bluetooth"))
+      (box :space-evenly true :spacing 8
+        (tile :icon "󰢽" :title "Mobile Data"
+              :sub "${!wwan.present ? 'No modem' : (wwan.locked ? 'Tap to enter PIN' : (usage.text != '' ? usage.text : (wwan.data ? 'On' : 'Off')))}"
+              :on {wwan.present && wwan.data}
+              :action "~/.config/eww/scripts/act.sh ${wwan.locked ? 'sim-unlock' : 'wwan'}" :menu "~/.config/eww/scripts/menus.sh mobile")
+        (tile :icon "󰀝" :title "Airplane" :sub "${airplane ? 'On' : 'Off'}"
+              :on {airplane} :action "~/.config/eww/scripts/act.sh airplane" :menu "")))
 
-(include "./control_center.yuck")
+    (box :class "card" :orientation "v" :space-evenly false :spacing 4
+      (label :class "card-title" :halign "start" :text "Display")
+      (slider-row :icon "󰃟" :value bright :onchange "~/.config/eww/scripts/act.sh brightness {}"))
 
-(defwindow panel
-    :monitor 0
-    :exclusive true
-    :geometry (geometry :width "100%" :anchor "top center")
-    :stacking "fg"
-    :reserve (struts :distance "40px" :side "top")
-    :windowtype "dock"
-    :wm-ignore false
-    :class "dark"
-    (box
-        :space-evenly false
-        :class "container"
-        (box :space-evenly false :hexpand true :class "section-container"
-            (button :class "section selectable logo-button"
-                :onclick "rofi -show drun -no-default-config -config ~/.config/rofi/launchpad.rasi"
-                (image :image-width 15 :path "/usr/share/icons/WhiteSur/status/symbolic/nerds-logo-symbolic.svg")
-            )
-            (box :class "section selectable activetitle"
-                "${windows[0].title}"
-            )
-        )
-        (box :space-evenly false :class "section-container"
-            (tray)
-            (box
-                :class "section"
-                :space-evenly false
-                (button
-                    :class "selectable"
-                    hour
-                )
-            )
-        )
-    )
-)
+    (box :class "card" :orientation "v" :space-evenly false :spacing 4
+      (box :space-evenly false
+        (label :class "card-title" :halign "start" :hexpand true :text "Sound")
+        (eventbox :cursor "pointer" :onclick "eww update sound_open=${!sound_open}"
+          (label :class "chev ${sound_open ? 'open' : ''}" :text "󰅀")))
+      (slider-row :icon "${volume.icon}" :value {volume.vol} :onchange "~/.config/eww/scripts/act.sh volume {}")
+      (revealer :reveal sound_open :transition "slidedown" :duration "250ms"
+        (box :class "mixer" :orientation "v" :space-evenly false :spacing 2
+          (label :class "dim" :halign "start" :visible {arraylength(mixer) == 0} :text "No apps playing audio")
+          (for s in mixer
+            (box :class "mixer-row" :orientation "v" :space-evenly false
+              (label :class "mixer-name" :halign "start" :limit-width 30 :text "${s.name}")
+              (scale :class "slider thin" :min 0 :max 101 :value {s.vol}
+                     :onchange "~/.config/eww/scripts/act.sh mixer ${s.id} {}"))))))
 
-(defwidget tray[]
-    (box
-        :class "section"
-        (button
-            :class "selectable"
-            :onclick "eww update control_center_open='${!control_center_open}' cc_view='main' wifi_connecting_ssid='' wifi_pw_value='' wifi_pw_visible=false wifi_connect_status=''"
-            (box :spacing 21 :space-evenly false
-                (image
-                    :tooltip "${volume}%"
-                    :path "/usr/share/icons/WhiteSur/status/symbolic/audio-volume-${volume > 100 ? "overamplified" : volume > 66 ? "high" : volume > 33 ? "medium" : volume > 0 ? "low" : "muted"}-symbolic.svg"
-                )
-                (image
-                    :tooltip {wifi_state == "1" ? (wifi_strength + "%") : "Off"}
-                    :path "/usr/share/icons/WhiteSur/status/symbolic/${wifi_state != "1" ? "network-wireless-disabled" : "network-wireless-signal-" + (wifi_strength == "" ? "none" : wifi_strength > 66 ? "excellent" : wifi_strength > 33 ? "ok" : "weak")}-symbolic.svg")
-                (image
-                    :tooltip {bt_state == "1" ? bt_status : "Off"}
-                    :path "/usr/share/icons/WhiteSur/status/symbolic/bluetooth-${bt_state == "1" ? "active" : "disabled"}-symbolic.svg"
-                )
-                (box :space-evenly false :spacing 8
-                    (image
-                        :path "/usr/share/icons/WhiteSur/status/symbolic/battery-level-${round(EWW_BATTERY[battery_name]["capacity"] / 10, 0) * 10}-${EWW_BATTERY[battery_name]["status"] == "Charging" ? "charging-" : ""}symbolic.svg"
-                    )
-                    "${EWW_BATTERY[battery_name]["capacity"]}%"
-                )
-            )
-        )
-    )
-)
+    (box :class "card now-playing" :visible {media.active} :space-evenly false :spacing 12
+      (box :class "art" :style "background-image: url('${media.art}');")
+      (box :orientation "v" :valign "center" :hexpand true :space-evenly false
+        (label :class "np-title" :halign "start" :limit-width 22 :text "${media.title}")
+        (label :class "np-artist" :halign "start" :limit-width 26 :text "${media.artist}"))
+      (box :space-evenly false :spacing 4
+        (eventbox :cursor "pointer" :onclick "~/.config/eww/scripts/act.sh media previous" (label :class "np-btn" :text "󰒮"))
+        (eventbox :cursor "pointer" :onclick "~/.config/eww/scripts/act.sh media play-pause"
+          (label :class "np-btn big" :text "${media.status == 'Playing' ? '󰏤' : '󰐊'}"))
+        (eventbox :cursor "pointer" :onclick "~/.config/eww/scripts/act.sh media next" (label :class "np-btn" :text "󰒭"))))
+
+    (box :class "card" :orientation "v" :space-evenly false :spacing 8
+      (box :space-evenly false
+        (label :class "card-title" :halign "start" :hexpand true :text "Power")
+        (label :class "dim" :halign "end" :text "${battery.pct}%  ${battery.eta}"))
+      (box :class "segments" :space-evenly true
+        (seg :label "Saver"       :on {profile == 'power-saver'}  :action "~/.config/eww/scripts/act.sh profile power-saver")
+        (seg :label "Balanced"    :on {profile == 'balanced'}     :action "~/.config/eww/scripts/act.sh profile balanced")
+        (seg :label "Performance" :on {profile == 'performance'}  :action "~/.config/eww/scripts/act.sh profile performance"))
+      (for b in {battery.bats}
+        (box :class "bat-row" :space-evenly false
+          (label :class "dim" :halign "start" :hexpand true :text "${b.name}")
+          (label :class "dim" :halign "end" :text "${b.pct}%  ${b.status}")))
+      (box :class "limit-row" :visible {limit.supported} :space-evenly false
+        (box :orientation "v" :hexpand true :space-evenly false
+          (label :class "limit-title" :halign "start" :text "Charge limit ${limit.limit}%")
+          (label :class "dim" :halign "start" :text "${limit.on ? 'Protects battery health' : 'Charging to full'}"))
+        (eventbox :cursor "pointer" :onclick "~/.config/eww/scripts/act.sh limit"
+          (box :class "switch ${limit.on ? 'on' : ''}" :valign "center" (box :class "knob")))))
+
+    (box :space-evenly true :spacing 8
+      (tile :icon "󰂛" :title "Focus" :sub "${dnd ? 'On' : 'Off'}"
+            :on {dnd} :action "~/.config/eww/scripts/act.sh dnd" :menu "")
+      (tile :icon "󰖔" :title "Night Light" :sub "${night ? 'On' : 'Off'}"
+            :on {night} :action "~/.config/eww/scripts/act.sh night" :menu ""))))
+
+;; ---------------------------------------------------------------- widgets
+(defwidget tile [icon title sub on action menu]
+  (box :class "tile ${on ? 'on' : ''}" :space-evenly false
+    (eventbox :cursor "pointer" :hexpand true :onclick action
+      (box :space-evenly false :spacing 10
+        (label :class "tile-icon" :text icon)
+        (box :orientation "v" :valign "center" :halign "start" :space-evenly false
+          (label :class "tile-title" :halign "start" :text title)
+          (label :class "tile-sub" :halign "start" :limit-width 18 :text sub))))
+    (eventbox :cursor "pointer" :visible {menu != ""} :onclick menu
+      (label :class "tile-chev" :text "󰅂"))))
+
+(defwidget slider-row [icon value onchange]
+  (box :class "slider-row" :space-evenly false :spacing 12
+    (label :class "slider-icon" :text icon)
+    (scale :class "slider" :hexpand true :min 0 :max 101 :value value :onchange onchange)))
+
+(defwidget seg [label on action]
+  (eventbox :cursor "pointer" :onclick action
+    (label :class "seg ${on ? 'on' : ''}" :text label)))

@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+# doctor.sh: checks that the macglass setup is installed and wired correctly.
+#
+#   scripts/doctor.sh          run all checks
+#
+# Prints PASS / WARN / FAIL per check. Exit code is 1 when anything FAILs.
+# Safe to run any time, and from a tty or inside the session.
+
+# shellcheck disable=SC2015
+# The pass/warn/fail helpers always succeed, so "A && pass || fail" is safe.
+repo="$(cd "$(dirname "$(realpath "$0")")/.." && pwd)"
+cfg="$HOME/.config"
+fails=0
+warns=0
+
+pass() { printf '  PASS  %s\n' "$1"; }
+warn() { printf '  WARN  %s\n' "$1"; warns=$((warns + 1)); }
+fail() { printf '  FAIL  %s\n' "$1"; fails=$((fails + 1)); }
+section() { printf '\n%s\n' "$1"; }
+
+need_cmd() { # need_cmd CMD [hint] [level]
+    if command -v "$1" >/dev/null 2>&1; then pass "command: $1"
+    elif [ "${3:-fail}" = "warn" ]; then warn "missing command: $1 ${2:+($2)}"
+    else fail "missing command: $1 ${2:+($2)}"; fi
+}
+
+linked() { # linked PATH EXPECTED_TARGET
+    local t
+    t="$(readlink -f "$1" 2>/dev/null)"
+    if [ "$t" = "$(readlink -f "$2")" ]; then pass "linked: $1"
+    else fail "not linked to the repo: $1 (run install.sh)"; fi
+}
+
+section "Commands"
+for c in Hyprland hyprlock hypridle hyprsunset eww rofi mako awww awww-daemon cliphist \
+         grim slurp wl-copy wl-paste playerctl brightnessctl wpctl pactl nmcli bluetoothctl \
+         powerprofilesctl jq socat inotifywait notify-send tmux kitty; do
+    need_cmd "$c"
+done
+need_cmd mmcli "ModemManager, only needed for mobile data" warn
+need_cmd vnstat "data usage" warn
+need_cmd magick "ImageMagick, lock screen wallpaper copy" warn
+need_cmd fd "faster file search in Spotlight" warn
+need_cmd start-hyprland "falls back to Hyprland" warn
+
+section "Config links"
+linked "$cfg/hypr" "$repo/config/hypr"
+linked "$cfg/eww" "$repo/config/eww"
+linked "$cfg/rofi" "$repo/config/rofi"
+linked "$cfg/mako" "$repo/config/mako"
+linked "$cfg/kitty" "$repo/config/kitty"
+linked "$cfg/tmux" "$repo/config/tmux"
+linked "$cfg/nvim" "$repo/config/nvim"
+
+section "Palette"
+if python3 "$repo/config/theme/macglass/generate.py" --check >/dev/null 2>&1; then
+    pass "generated files match palette.toml"
+else
+    fail "generated files are stale (run: python3 config/theme/macglass/generate.py)"
+fi
+
+section "Hyprland config"
+if command -v Hyprland >/dev/null 2>&1; then
+    out="$(Hyprland --verify-config -c "$cfg/hypr/hyprland.lua" 2>&1)"
+    if printf '%s' "$out" | grep -qiE 'error|fail|invalid'; then
+        fail "hyprland.lua has errors:"
+        printf '%s\n' "$out" | head -n 15 | sed 's/^/          /'
+    else
+        pass "hyprland.lua verifies"
+    fi
+fi
+[ -f "$cfg/hypr/hyprland.conf" ] && warn "old hyprland.conf present next to hyprland.lua (delete it to avoid confusion)"
+[ -x "$cfg/hypr/scripts/session-start.sh" ] && pass "scripts are executable" || fail "scripts not executable (run install.sh hyprland)"
+
+section "Fonts"
+for f in "SF Pro" "MonoLisa" "Symbols Nerd Font"; do
+    if fc-list | grep -qi "$f"; then pass "font: $f"
+    else
+        case "$f" in
+            "SF Pro") warn "SF Pro not found, UI falls back to Inter (put the files in fonts/)" ;;
+            *) fail "font missing: $f" ;;
+        esac
+    fi
+done
+
+section "Services"
+for s in NetworkManager bluetooth power-profiles-daemon; do
+    systemctl is-active --quiet "$s" && pass "service: $s" || fail "service not running: $s"
+done
+systemctl is-active --quiet ModemManager && pass "service: ModemManager" || warn "ModemManager not running"
+systemctl is-active --quiet vnstat && pass "service: vnstat" || warn "vnstat not running"
+systemctl is-enabled --quiet macglass-charge-limit.service 2>/dev/null \
+    && pass "service: macglass-charge-limit enabled" || warn "charge limit service not enabled (install.sh power)"
+
+section "Battery"
+helper=/usr/local/bin/macglass-charge-limit
+if [ -x "$helper" ]; then
+    [ "$(stat -c %U "$helper")" = root ] && pass "charge-limit helper is root-owned" || fail "charge-limit helper not owned by root"
+    [ -L "$helper" ] && fail "charge-limit helper is a symlink (must be a copy)"
+    if sudo -n -l "$helper" toggle >/dev/null 2>&1; then
+        pass "sudoers rule lets the Control Center toggle the limit"
+    else
+        warn "no passwordless sudo rule for the charge limit (install.sh power)"
+    fi
+else
+    warn "charge-limit helper not installed (install.sh power)"
+fi
+for b in /sys/class/power_supply/BAT*; do
+    [ -e "$b" ] || continue
+    if [ -r "$b/charge_control_end_threshold" ]; then
+        pass "$(basename "$b") thresholds: start=$(cat "$b/charge_control_start_threshold" 2>/dev/null) end=$(cat "$b/charge_control_end_threshold")"
+    else
+        warn "$(basename "$b") has no charge thresholds (thinkpad_acpi not loaded?)"
+    fi
+done
+
+section "Autologin"
+[ -f /etc/systemd/system/getty@tty1.service.d/autologin.conf ] && pass "getty autologin drop-in" || warn "no autologin (install.sh session)"
+grep -qs 'hypr/autologin.zsh' "$HOME/.zprofile" && pass "$HOME/.zprofile starts Hyprland" || warn "$HOME/.zprofile does not start Hyprland"
+for dm in sddm gdm lightdm; do
+    systemctl is-enabled --quiet "$dm" 2>/dev/null && fail "$dm is still enabled and will fight autologin"
+done
+
+section "Hardware"
+if command -v mmcli >/dev/null 2>&1; then
+    mmcli -L 2>/dev/null | grep -q '/Modem/' && pass "mobile modem detected" \
+        || warn "no mobile modem (SIM slot without a WWAN card? the LTE module hides itself)"
+fi
+if lsusb 2>/dev/null | grep -qi '06cb:009a'; then
+    if systemctl is-active --quiet open-fprintd 2>/dev/null; then pass "fingerprint reader: open-fprintd running"
+    else warn "fingerprint reader present, support not installed (optional: install.sh fingerprint)"; fi
+fi
+
+section "Session (only meaningful inside Hyprland)"
+if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+    pgrep -x mako >/dev/null && pass "mako running" || fail "mako not running"
+    pgrep -x hypridle >/dev/null && pass "hypridle running" || fail "hypridle not running"
+    pgrep -x awww-daemon >/dev/null && pass "awww-daemon running" || fail "awww-daemon not running"
+    eww ping >/dev/null 2>&1 && pass "eww daemon responds" || fail "eww daemon not running (see $HOME/.cache/hypr/session.log)"
+    eww active-windows 2>/dev/null | grep -q '^bar' && pass "bar is open" || fail "bar not open"
+else
+    warn "not inside a Hyprland session, skipped"
+fi
+
+printf '\n%d failed, %d warnings\n' "$fails" "$warns"
+[ "$fails" -eq 0 ]

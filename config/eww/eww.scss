@@ -1,270 +1,142 @@
-$color-fg: #fff;
-$color-fg-muted: #eee;
-$color-fg-silent: #ddd;
-$color-bg: rgba(#000, 0.5);
-$color-bg-overlay: rgba(#fff, 0.1);
-$color-bg-overlay-intense: rgba(#fff, 0.15);
-$color-bg-opaque: rgba(#fff, 1);
-$color-bg-slider: rgba(#fff, 0.2);
-$color-accent: rgb(10, 132, 255);
+// eww.scss : macglass. Colors come from palette.scss (generated).
+@use "palette" as *;
 
-.panel {
-    $outer-padding: 0px;
-    $inter-item-spacing: 0px;
-    $rounding: 4px;
-
-    background-color: $color-bg;
-    color: $color-fg;
-    font-family: 'SF Pro Display';
-    .container {
-        padding: 0px $outer-padding;
-    }
-    .selectable {
-        background: transparent;
-        border: none;
-        box-shadow: none;
-        border-radius: $rounding;
-        margin: 0px;
-        transition: none;
-        text-shadow: none;
-        color: $color-fg-muted;
-        &.bold {
-            font-weight: bold;
-        }
-        &:hover {
-            background: $color-bg-overlay;
-            color: $color-fg;
-        }
-        &:active {
-            background: $color-bg-overlay-intense;
-        }
-    }
-    .section-container .section {
-        margin: 0 $inter-item-spacing;
-    }
-    .section {
-        border-radius: $rounding;
-        margin: $outer-padding 0;
-    }
-    .activetitle, .selectable {
-        padding: 4px 16px;
-    }
-    .logo-button {
-        // logo.svg is edge-to-edge art with no internal margin — a touch
-        // of extra vertical padding keeps it from looking cramped against
-        // the bar's top/bottom edges the way icons with built-in
-        // breathing room don't need.
-        padding: 8px 16px;
-    }
-    .taskbar {
-        .entry {
-            padding: $outer-padding;
-            background: transparent;
-            border: none;
-            box-shadow: none;
-        }
-    }
-}
-.control_center {
-    $slider-height: 26px;
-    $rounding: 16px;
-
-    background: transparent;
-    color: $color-fg;
-    font-weight: 500;
-    font-size: 16px;
-    .muted {
-        color: $color-fg-silent;
-        font-weight: 400;
-        font-size: 12px;
-    }
-    .control {
-        padding: 16px;
-        background: $color-bg-overlay;
-        border-radius: $rounding;
-        box-shadow: 0px 4px 8px 0px rgba(#000, .2);
-        color: $color-fg;
-        font-weight: 500;
-        .icon {
-            border-radius: 100%;
-            padding: 6px;
-            background: $color-bg-slider;
-            transition: background 120ms ease, box-shadow 120ms ease;
-        }
-        .icon-on {
-            background: $color-accent;
-        }
-        // Tor has its own 3-state colouring instead of the generic on/off
-        // accent, matching the purple/green systemPurple border swap that
-        // tor-status.sh already does on a verified connection.
-        .icon-tor-connected {
-            background: rgb(191, 90, 242);
-        }
-        .icon-tor-connecting {
-            background: rgba(255, 159, 10, 0.5);
-        }
-        // The circle is the only clickable part of a row: hover/click
-        // feedback below. (Cursor is set via the eventbox's :cursor
-        // attribute in the yuck — GTK CSS has no `cursor` property, and
-        // eww treats an unrecognized property as a fatal parse error for
-        // the whole stylesheet, which is what wiped the theme before.)
-    }
-    .icon-hitbox:hover .icon {
-        background: rgba(#fff, 0.28);
-    }
-    .icon-hitbox:hover .icon-on {
-        background: lighten($color-accent, 8%);
-    }
-    .icon-hitbox:hover .icon-tor-connected {
-        background: lighten(rgb(191, 90, 242), 8%);
-    }
-    .icon-hitbox:active .icon {
-        background: rgba(#fff, 0.4);
-        box-shadow: inset 0px 0px 0px 2px rgba(#fff, 0.25);
-    }
-    .icon-hitbox:active .icon-on {
-        background: darken($color-accent, 8%);
-        box-shadow: inset 0px 0px 0px 2px rgba(#000, 0.2);
-    }
-    .icon-hitbox:active .icon-tor-connected {
-        background: darken(rgb(191, 90, 242), 8%);
-        box-shadow: inset 0px 0px 0px 2px rgba(#000, 0.2);
-    }
-    .slider {
-        // Tighter than .control's default 16px — sized for the label text
-        // above, not for how close the pill itself should sit to the
-        // edge. The trough/highlight below still reserve their own 12px
-        // so the round handle can't overflow at min/max value, so total
-        // edge-to-track gap is ~20px (8 here + 12 reserved), not 0 — a
-        // literal 0 would let the handle clip the corner at full value.
-        padding: 12px 8px 8px 8px;
-        .edge {
-            min-width: $slider-height;
-            min-height: $slider-height;
-            background: $color-bg-slider;
-        }
-        .scale {           
-            margin: 0;
-            padding: 1px;
-            background: $color-bg-slider;
-            min-height: $slider-height + 2px;
-            border-radius: $slider-height;
-            padding: 0;
-            trough {
-                background: none;
-                border: none;
-                padding: 0;
-                min-height: $slider-height;
-                border-radius: $slider-height;
-                margin: 0 $slider-height / 2 - 1px;
-            }
-            highlight {                                
-                min-width: $slider-height;
-                min-height: $slider-height;
-                border: none;
-                padding: 0;
-                border-top-left-radius: $slider-height / 2;
-                border-bottom-left-radius: $slider-height / 2;
-                background: $color-bg-opaque;
-                // Left margin must match trough's own left inset (12px)
-                // exactly, or the highlight's rounded cap sits at a
-                // different starting point than the trough's background —
-                // that mismatch (left was 0 here before) is what showed as
-                // the highlight and the track's background "not starting
-                // in the same place." Only the right edge stays pulled
-                // negative, to tuck the highlight's square-cut edge in
-                // behind the round slider knob.
-                // 12px == $slider-height / 2 - 1px (trough's own inset);
-                // -11px == -$slider-height / 2 + 2px — both written as
-                // literals to avoid parenthesized arithmetic in a
-                // shorthand list.
-                margin: 0px -11px 0px 12px;
-            }
-            slider {
-                min-width: $slider-height;
-                min-height: $slider-height;
-                border: none;
-                padding: 0;
-                box-shadow: 0px 0px 1px 1px rgba(#000, .1), 0px 0px 4px 0px rgba(#000, .2);
-            }
-        }
-    }
-    .container {
-        background: $color-bg;
-        border-radius: $rounding + 8;
-        box-shadow:
-            0px 0px 16px 0px rgba(#000, .2),
-            0px 0px 1px 1px rgba(#000, .2);
-        margin: 32px;
-        padding: 16px;
-    }
-
-    // --- Detail-view navigation (back/refresh/eye/submit) --------------
-    // Fixed 36x36 so back/refresh/eye/submit are always identically sized
-    // and match the password input's height — separate from .icon (used
-    // by the main tile rows) so changing this never affects those.
-    $nav-size: 36px;
-    .nav-icon {
-        min-width: $nav-size;
-        min-height: $nav-size;
-        border-radius: 100%;
-        background: $color-bg-slider;
-        transition: background 120ms ease, box-shadow 120ms ease;
-    }
-    // Header nav buttons (back/refresh) sit on the same card as the title,
-    // so no distinct circle at rest — just the glyph. Eye/submit in the
-    // password row keep the default .nav-icon circle since they're the
-    // only visual cue that they're buttons in an otherwise plain input row.
-    .nav-icon-flat {
-        background: transparent;
-    }
-    .icon-hitbox:hover .nav-icon {
-        background: rgba(255, 255, 255, 0.28);
-    }
-    .icon-hitbox:active .nav-icon {
-        background: rgba(255, 255, 255, 0.4);
-        box-shadow: inset 0px 0px 0px 2px rgba(255, 255, 255, 0.25);
-    }
-    .nav-glyph {
-        font-size: 16px;
-        font-weight: 700;
-    }
-    .icon-scanning {
-        background: rgba(255, 255, 255, 0.4);
-    }
-    .view-title {
-        font-size: 16px;
-        font-weight: 600;
-    }
-
-    // --- Wi-Fi network list ---------------------------------------------
-    // Generic hoverable full-width row, reused by any future detail-view
-    // list (Bluetooth devices, hotspot clients, notifications).
-    .list-row {
-        border-radius: 8px;
-        padding: 6px 8px;
-        transition: background 120ms ease;
-    }
-    .list-row:hover {
-        background: rgba(255, 255, 255, 0.08);
-    }
-    .list-row:active {
-        background: rgba(255, 255, 255, 0.15);
-    }
-    .password-panel {
-        padding: 4px 8px 8px 8px;
-    }
-    .password-input {
-        background: $color-bg-slider;
-        border: none;
-        border-radius: 8px;
-        padding: 0px 10px;
-        min-height: $nav-size;
-        color: $color-fg;
-    }
-    .error-text {
-        color: rgb(255, 69, 58);
-        font-size: 12px;
-    }
+* {
+  all: unset;
+  font-family: "SF Pro Text", "Inter", sans-serif;
+  font-size: 13px;
+  color: $fg;
 }
 
+// Hyprland draws the blur and rounding (layer rules). eww only paints tint.
+window, .closer { background: transparent; }
+
+.icon, .tile-icon, .slider-icon, .np-btn, .chev {
+  font-family: "Symbols Nerd Font Mono", "Symbols Nerd Font", monospace;
+}
+
+// ----------------------------------------------------------------- bar
+.bar {
+  background: $bar-bg;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 0 14px;
+  min-height: 34px;
+
+  .win-title { color: $secondary; font-weight: 500; }
+  .clock     { font-weight: 600; letter-spacing: 0.2px; }
+  .clock-btn { padding: 0 12px; border-radius: 8px; transition: background 200ms; }
+  .clock-btn:hover { background: $tile-bg; }
+
+  .workspaces { padding: 0 2px; }
+  .ws {
+    min-width: 6px; min-height: 6px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.18);
+    transition: all 280ms cubic-bezier(0.25, 0.1, 0.25, 1);
+  }
+  .ws.occupied { background: $secondary; }
+  .ws.active   { background: $green; min-width: 20px; }
+
+  .mod {
+    padding: 0 8px; border-radius: 8px;
+    transition: background 200ms;
+  }
+  .mod:hover { background: $tile-bg; }
+  .mod .icon { font-size: 15px; }
+  .mod .icon.off, .txt.dim { color: $dim; }
+  .mod .txt { font-size: 12px; font-weight: 500; }
+  .battery.charging .icon { color: $green; }
+  .battery.low .icon, .battery.low .txt { color: $red; }
+  .cc-btn.active { background: $tile-hover; }
+}
+
+// ----------------------------------------------------------------- popovers
+.popover {
+  background: $popover-bg;
+  border: 1px solid $hairline;
+  border-radius: $popover-radius;
+  padding: 14px;
+}
+.calendar { padding: 10px; }
+.cal {
+  padding: 6px;
+  color: $fg;
+  &:selected { background: $green; color: $on-green; border-radius: 8px; }
+  &.header { font-weight: 600; padding-bottom: 6px; }
+  &.button { padding: 2px 8px; border-radius: 6px; color: $secondary; }
+  &.button:hover { background: $tile-hover; }
+  &.highlight { color: $secondary; font-weight: 600; }
+  &:indeterminate { color: $dim; }
+}
+
+.dim { color: $dim; font-size: 12px; }
+
+// Tiles
+.tile {
+  padding-right: 8px;
+  background: $tile-bg;
+  border-radius: 16px;
+  padding: 10px 12px;
+  min-height: 40px;
+  transition: background 200ms;
+  .tile-icon { font-size: 18px; color: $secondary; min-width: 22px; }
+  .tile-title { font-weight: 600; }
+  .tile-sub { font-size: 11px; color: $dim; }
+}
+.tile:hover { background: $tile-hover; }
+.tile.on {
+  background: $green;
+  .tile-icon, .tile-title { color: $on-green; }
+  .tile-sub { color: rgba(16, 38, 15, 0.72); }
+}
+
+// Cards and sliders
+.card { background: $tile-bg; border-radius: 16px; padding: 10px 12px 12px; }
+.card-title { font-weight: 600; }
+.slider-row { min-height: 30px; }
+.slider-icon { font-size: 16px; color: $secondary; min-width: 20px; }
+.slider {
+  trough { min-height: 22px; border-radius: 99px; background: rgba(255, 255, 255, 0.12); }
+  highlight { background: $fg; border-radius: 99px; }
+  slider { min-width: 0; min-height: 0; background: transparent; }
+}
+.slider.thin trough { min-height: 8px; }
+.slider.thin highlight { background: $secondary; }
+.chev { color: $dim; font-size: 14px; transition: all 250ms; }
+.mixer { padding-top: 6px; }
+.mixer-name { color: $secondary; font-size: 12px; padding-top: 4px; }
+
+// Now playing
+.now-playing .art {
+  min-width: 44px; min-height: 44px; border-radius: 10px;
+  background-color: $graphite; background-size: cover; background-position: center;
+}
+.np-title { font-weight: 600; }
+.np-artist { color: $dim; font-size: 12px; }
+.np-btn { font-size: 18px; padding: 4px 6px; border-radius: 8px; }
+.np-btn.big { font-size: 24px; }
+.np-btn:hover { background: $tile-hover; }
+
+// Power
+.segments {
+  background: rgba(255, 255, 255, 0.07); border-radius: 10px; padding: 2px;
+  .seg { padding: 5px 0; border-radius: 8px; color: $secondary; font-size: 12px; font-weight: 500; transition: all 220ms; }
+  .seg:hover { color: $fg; }
+  .seg.on { background: rgba(255, 255, 255, 0.18); color: $fg; }
+}
+.bat-row { padding: 0 2px; }
+.limit-row { padding: 4px 2px 0; }
+.limit-title { font-weight: 500; }
+.switch {
+  min-width: 40px; min-height: 24px; border-radius: 99px;
+  background: rgba(255, 255, 255, 0.16); transition: background 250ms;
+  .knob {
+    min-width: 20px; min-height: 20px; margin: 2px; border-radius: 99px;
+    background: $fg; transition: margin 250ms cubic-bezier(0.25, 0.1, 0.25, 1);
+  }
+}
+.switch.on { background: $green; .knob { margin-left: 18px; margin-right: 2px; } }
+
+.tile-chev { font-family: "Symbols Nerd Font Mono", monospace; color: $dim; padding: 0 2px 0 8px; font-size: 14px; }
+.tile.on .tile-chev { color: rgba(16, 38, 15, 0.6); }
+.tile-chev:hover { color: $fg; }

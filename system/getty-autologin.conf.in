@@ -1,0 +1,7 @@
+# Installed to /etc/systemd/system/getty@tty1.service.d/autologin.conf
+# __USER__ is replaced by the installer. The disk is unlocked by LUKS at boot,
+# and Hyprland starts hyprlock before anything else, so autologin lands on the
+# lock screen.
+[Service]
+ExecStart=
+ExecStart=-/usr/bin/agetty --autologin __USER__ --noclear %I $TERM

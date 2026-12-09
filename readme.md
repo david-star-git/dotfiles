@@ -1,310 +1,113 @@
-# dotfiles
-
-Personal dotfiles for Arch Linux. Managed with symlinks so every config file lives inside this repo and is edited in place.
-
-## Installation
-
-```sh
-git clone https://github.com/david-star-git/dotfiles.git
-cd dotfiles
-chmod +x install.sh
-./install.sh
-```
-
-The installer presents a checklist — use `↑↓` to navigate, `Space` to toggle, `Enter` to confirm. Each selected component installs its packages and symlinks its config from the repo.
-
-Available components:
-
-| Component | What it installs |
-|-----------|-----------------|
-| zsh | zsh + plugins + sets default shell |
-| nvim | neovim + Packer + syncs plugins headlessly |
-| tmux | tmux + TPM |
-| kitty | kitty terminal |
-| neomutt | neomutt + isync + msmtp + gnupg + pass + notmuch |
-| theme | Kvantum + GTK 3/4 + fonts |
-| security | UFW + sysctl hardening + Tor |
-| fastfetch | fastfetch |
-
-## Repo layout
-
-```
-config/
-  home/          dotfiles that live at $HOME root (.zshrc, .mbsyncrc, .scripts/)
-  nvim/          → ~/.config/nvim
-  tmux/          → ~/.config/tmux
-  kitty/         → ~/.config/kitty
-  neomutt/       → ~/.config/neomutt
-  fastfetch/     → ~/.config/fastfetch
-  theme/         Kvantum, gtk-3.0, gtk-4.0, .themes
-  i3/            → ~/.config/i3 (commented out in installer, manual setup)
-fonts/           → ~/.fonts
-install.sh       TUI installer
-```
-
-## Post-install
-
-### Shell
-
-The installer calls `chsh` automatically. If it didn't take, run:
-
-```sh
-chsh -s /usr/bin/zsh
-```
-
-### Neovim
-
-On first launch run `:PackerSync` to install plugins. Mason will then auto-install all LSP servers and tools on startup. To install manually:
-
-```
-:MasonInstall black blackd-client clang-format clangd cmakelang cmakelint css-lsp djlint docker-compose-language-service dockerfile-language-server hadolint html-lsp jdtls lua-language-server neocmakelsp prettier pyright ruff shfmt sqlfluff stylua typescript-language-server vtsls yaml-language-server
-```
-
-### Tmux
-
-Reload config and install plugins on first launch:
-
-```
-<prefix>r    reload config
-<prefix>I    install TPM plugins
-```
-
-### Neomutt
-
-After install, configure your mail password in pass:
-
-```sh
-pass insert email/hostinger
-```
-
-Then do an initial sync:
-
-```sh
-mbsync -a
-```
-
-### SSH key
-
-```sh
-ssh-keygen -t ed25519 -C "your_email@example.com"
-cat ~/.ssh/id_ed25519.pub   # add this to GitHub → Settings → SSH keys
-ssh -T git@github.com       # test it
-git remote set-url origin git@github.com:david-star-git/dotfiles.git
-```
-
----
-
-## Keybinds
-
-> Navigation keys are shifted one key to the right on a German layout:
-> `j` = left, `k` = up, `l` = down, `ö` = right
-
-### i3 — `$mod` = Super
-
-#### Applications
-
-| Key | Action |
-|-----|--------|
-| `$mod+Return` | Terminal (alacritty) |
-| `Ctrl+F2` | kitty |
-| `$mod+b` | LibreWolf |
-| `$mod+d` | Rofi launcher |
-| `$mod+e` | Dolphin file manager |
-| `$mod+l` | Lock screen |
-
-#### Window management
-
-| Key | Action |
-|-----|--------|
-| `$mod+q` | Kill window |
-| `$mod+f` | Fullscreen toggle |
-| `$mod+h` | Split horizontal |
-| `$mod+v` | Split vertical |
-| `$mod+Shift+Space` | Floating toggle |
-| `$mod+Space` | Focus floating/tiling |
-| `$mod+r` | Resize mode |
-| `$mod+g` | Gaps mode |
-| `$mod+Shift+r` | Reload i3 config |
-| `$mod+Shift+q` | Exit i3 |
-
-#### Focus & movement
-
-| Key | Action |
-|-----|--------|
-| `$mod+j/k/l/ö` | Focus left/up/down/right |
-| `$mod+Shift+j/k/l/ö` | Move window left/up/down/right |
-| `$mod+Arrow` | Focus (arrow keys) |
-| `$mod+Shift+Arrow` | Move (arrow keys) |
-
-#### Workspaces
-
-| Key | Action |
-|-----|--------|
-| `$mod+1–0` | Switch to workspace 1–10 |
-| `$mod+Shift+1–0` | Move window to workspace 1–10 |
-
-#### Media & system
-
-| Key | Action |
-|-----|--------|
-| `Volume Up/Down` | +/- 5% volume |
-| `Mute` | Toggle mute |
-| `Mic Mute` | Toggle microphone |
-| `Brightness Up/Down` | +/- 2% brightness |
-| `Pause` | Screenshot (selection) |
-| `Print` | Screenshot (full) |
-| `Ctrl+F5` | Toggle ASUS fan mode |
-
----
-
-### Tmux — prefix: `Ctrl+a`
-
-| Key | Action |
-|-----|--------|
-| `<prefix>r` | Reload config |
-| `<prefix>g` | lazygit popup (80%×80%) |
-| `<prefix>e` | ranger popup (90%×90%) |
-| `<prefix>Enter` | Popup terminal |
-| `<prefix>m` | Sync mail in background (mbsync + mailsort) |
-
-#### Panes
-
-| Key | Action |
-|-----|--------|
-| `<prefix>h` | Split horizontal |
-| `<prefix>v` | Split vertical |
-| `<prefix>q` | Kill pane |
-| `<prefix>j/k/l/ö` | Focus left/up/down/right |
-
-#### Navigation (vim-tmux-navigator, no prefix)
-
-| Key | Action |
-|-----|--------|
-| `Alt+j/k/l/ö` | Move between panes and nvim splits seamlessly |
-
-#### Windows
-
-| Key | Action |
-|-----|--------|
-| `<prefix>c` | Create window |
-
----
-
-### Neovim
-
-> Leader key: `Space`
-
-#### Movement (remapped)
-
-| Key | Action |
-|-----|--------|
-| `j` | Left (← h) |
-| `k` | Up (← k) |
-| `l` | Down (← j) |
-| `ö` | Right (← l) |
-| `gg` | Beginning of line (← ^) |
-| `hh` | End of line (← $) |
-| `dd` | Delete line without yanking to clipboard |
-
-#### Navigation between panes
-
-| Key | Action |
-|-----|--------|
-| `Alt+j/k/l/ö` | Move between nvim splits / tmux panes |
-
-#### Telescope
-
-| Key | Action |
-|-----|--------|
-| `<leader>Space` | Find files |
-| `<leader>g` | Find files (git) |
-| `<leader>f` | Grep string |
-
-#### File tree (nvim-tree, floating)
-
-| Key | Action |
-|-----|--------|
-| `<leader>e` | Toggle file explorer |
-
-#### LSP / Completion
-
-| Key | Action |
-|-----|--------|
-| `<leader>d` | Go to definition |
-| `K` | Hover docs |
-| `<leader>rn` | Rename symbol |
-| `<leader>ca` | Code actions |
-| `Alt+n` | Cycle next suggestion |
-| `Alt+p` | Cycle previous suggestion |
-| `Alt+y` | Trigger completion |
-| `Alt+Space` | Accept top suggestion |
-
-#### Tests (vim-test)
-
-| Key | Action |
-|-----|--------|
-| `<leader>t` | Test nearest |
-| `<leader>T` | Test file |
-| `<leader>a` | Test suite |
-| `<leader>L` | Test last |
-
-#### Formatting
-
-| Key | Action |
-|-----|--------|
-| `Ctrl+f` | Indent function |
-
-#### Commands
-
-| Command | Action |
-|---------|--------|
-| `:so` | Source current file |
-| `:PackerSync` | Install / update plugins |
-
----
-
-### Neomutt
-
-> Navigation follows the same layout as nvim, tmux and i3:
-> `k` = up/previous, `l` = down/next, `ö` = open/right, `j` = back/left
-> Sidebar uses uppercase `K/L/Ö` to avoid conflicts with index binds.
-
-#### Index (message list)
-
-| Key | Action |
-|-----|--------|
-| `k` | Previous message |
-| `l` | Next message |
-| `ö` | Open message |
-| `m` | Compose new message |
-| `r` | Reply |
-| `R` | Reply all |
-| `f` | Forward |
-| `d` | Delete |
-| `u` | Undelete |
-| `F` | Flag |
-| `t` | Tag |
-| `G` | Sync mail (mbsync) |
-| `/` | Search |
-| `l` | Limit view by pattern |
-
-#### Pager (reading a message)
-
-| Key | Action |
-|-----|--------|
-| `k` | Scroll up |
-| `l` | Scroll down |
-| `j` | Back to index |
-| `ö` | Next message |
-| `v` | View attachments |
-| `p` | PGP menu |
-| `Ctrl+b` | Browse URLs in message |
-
-#### Sidebar
-
-| Key | Action |
-|-----|--------|
-| `K` | Previous mailbox |
-| `L` | Next mailbox |
-| `Ö` | Open selected mailbox |
-| `B` | Toggle sidebar |
+# macglass
+
+A Hyprland setup for the ThinkPad T480. Graphite surfaces, one green accent,
+glass panels, Apple-style spring motion. Everything comes from this repo and
+`install.sh`, so a wiped laptop is one script away from the same desktop.
+
+## What you get
+
+- Top bar with workspaces, window title, clock, mobile signal, Wi-Fi, volume, battery
+- Control Center (Super+.) with Wi-Fi, Bluetooth, mobile data, airplane mode, brightness,
+  volume plus a per-app mixer, now playing, power profile, both batteries,
+  charge limit, Focus and Night Light
+- Spotlight (Super+D or Super+Space) for apps and files, Tab for clipboard history
+  and the calculator. Launchpad (Super+A) is the icon grid.
+- Lock screen with a big clock and fingerprint support. Autologin on tty1 lands
+  on it, and the LUKS passphrase is the real boot gate.
+- Notifications as glass pills at the top, grouped, with a Focus mode
+- Your wallpapers: drop images into `~/Pictures/Wallpapers`
+- The same palette in kitty, tmux, nvim, the bar, rofi, mako, hyprlock, LibreWolf and Vesktop
+
+## Install
+
+    git clone <your private repo> ~/dotfiles && cd ~/dotfiles
+    ./install.sh
+
+Pick components in the checklist. The new ones are `hyprland`, `eww`, `session`,
+`power`, `extras` and (optional) `fingerprint`. The script is safe to run again.
+Afterwards:
+
+    scripts/doctor.sh
+
+It lists what is installed, linked and running, and runs
+`Hyprland --verify-config` on the Lua config. Reboot to land on the lock screen.
+tty2 stays a normal login if anything goes wrong.
+
+## Keys
+
+| Keys | Action |
+| --- | --- |
+| Super+Return | terminal (first window attaches tmux `main`, later ones get a plain shell) |
+| Super+Shift+Return | terminal with a fresh tmux session |
+| Super+D / Super+Space | Spotlight |
+| Super+A | Launchpad |
+| Super+V | clipboard history |
+| Super+. | Control Center |
+| Super+, | Focus (do not disturb) |
+| Super+N | bring back the last notification |
+| Super+Shift+W | wallpaper picker |
+| Super+Escape | power menu |
+| Super+Ctrl+Q | lock |
+| Super+J / L / K / O-umlaut or arrows | focus left / down / up / right |
+| Super+R | resize mode (arrows or h j k l, Return to leave) |
+| Super+1..0 | workspace 1 to 10 (Shift moves the window) |
+| Super+Q / F / Shift+Space | close / fullscreen / float |
+| Super+Shift+S / T | screenshot to clipboard / text from screen (OCR) |
+| Super+Shift+R | reload config |
+
+Three-finger horizontal swipe switches workspaces.
+
+## Changing the look
+
+Edit `config/theme/macglass/palette.toml`, then:
+
+    python3 config/theme/macglass/generate.py
+
+That rewrites the colors for kitty, tmux, nvim, eww, rofi, mako, hyprlock,
+Hyprland, LibreWolf and Vesktop, and prints a contrast check. `--check` fails if
+a generated file is out of date.
+
+## Text input
+
+Anything that needs typing opens a small rofi prompt: Wi-Fi passwords, hidden
+networks, the SIM PIN and the APN. Right chevron on the Wi-Fi, Bluetooth and
+Mobile Data tiles opens the pickers. The tile itself toggles.
+
+## Battery
+
+Charge limit defaults to 80% (restarts charging at 75%). Change it in
+`/etc/macglass/charge.conf`. The switch in the Control Center flips between
+limited and full. The helper is copied to `/usr/local/bin` and owned by root.
+Do not symlink it: sudo runs it without a password, so your user must not be
+able to edit it. On battery, blur and shadows get lighter automatically.
+
+## Layout
+
+    config/hypr/      hyprland.lua, hyprlock.conf, hypridle.conf, scripts/
+    config/eww/       bar, Control Center, calendar, scripts/
+    config/rofi/      Spotlight, Launchpad, scripts/
+    config/mako/      notifications (generated)
+    config/theme/macglass/   palette.toml and generate.py
+    system/           autologin, charge limit, sudoers, udev, lid handling
+    assets/           default wallpaper
+    scripts/doctor.sh
+
+## Things to check on first boot
+
+This was written without a Hyprland machine to run it on, so a few details are
+unconfirmed. `scripts/doctor.sh` catches most of them.
+
+- Hyprland 0.56 Lua API: the config passes a syntax and stub check, but only
+  `Hyprland --verify-config` can confirm every option name. Likely spots:
+  submap names, `hl.device` fields for the trackpoint, window and layer
+  animation leaf names.
+- Spring speed: animation `speed` with springs is my best reading of the docs.
+  If motion feels too slow or too fast, change the multiplier in `spring()`.
+- Bar icons are Nerd Font glyphs. If one shows as a box, swap the character in
+  `config/eww/eww.yuck` and `scripts/status.sh`.
+- Mobile data: shows only if ModemManager sees a WWAN modem. Check with `mmcli -L`.
+- Fingerprint: needs the optional `fingerprint` component (python-validity).
+  The service names come from the AUR package and may differ.
+- `config/hypr/keybinds.conf` and `hyprland.conf` from the old setup are not used
+  any more. Delete them so nothing is confusing.
+- The security component no longer disables Bluetooth, because the Control Center uses it.

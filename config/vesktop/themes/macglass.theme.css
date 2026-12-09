@@ -1,0 +1,58 @@
+/**
+ * @name macglass
+ * @description Graphite surfaces with a System Green accent, matching the desktop.
+ * @author David
+ * @version 1.0.0
+ */
+
+/* BEGIN PALETTE */
+:root {
+    --mg-bg: #1a1a1c;
+    --mg-mantle: #151517;
+    --mg-crust: #0f0f10;
+    --mg-glass: #262629;
+    --mg-surface0: #2c2c2e;
+    --mg-graphite: #3a3a3d;
+    --mg-line: #48484a;
+    --mg-fg: #e5e5e7;
+    --mg-secondary: #a1a1a6;
+    --mg-dim: #8e8e93;
+    --mg-green: #30d158;
+    --mg-on-green: #10260f;
+    --mg-red: #ff453a;
+    --mg-orange: #ff9f0a;
+    --mg-yellow: #ffd60a;
+    --mg-blue: #0a84ff;
+    --mg-pink: #ff7ab2;
+    --mg-teal: #40c8e0;
+    --mg-mint: #66d4a0;
+    --mg-violet: #bf5af2;
+}
+/* END PALETTE */
+
+.theme-dark {
+  --background-primary: var(--mg-bg);
+  --background-secondary: var(--mg-mantle);
+  --background-secondary-alt: var(--mg-crust);
+  --background-tertiary: var(--mg-crust);
+  --background-floating: var(--mg-glass);
+  --background-modifier-hover: rgba(255, 255, 255, 0.06);
+  --background-modifier-selected: rgba(255, 255, 255, 0.10);
+  --background-modifier-active: rgba(255, 255, 255, 0.14);
+  --channeltextarea-background: var(--mg-surface0);
+  --text-normal: var(--mg-fg);
+  --text-muted: var(--mg-dim);
+  --header-primary: var(--mg-fg);
+  --header-secondary: var(--mg-secondary);
+  --interactive-normal: var(--mg-secondary);
+  --interactive-hover: var(--mg-fg);
+  --interactive-active: var(--mg-fg);
+  --brand-experiment: var(--mg-green);
+  --brand-500: var(--mg-green);
+  --text-link: var(--mg-blue);
+  --scrollbar-thin-thumb: var(--mg-graphite);
+  --scrollbar-auto-thumb: var(--mg-graphite);
+}
+
+/* keep corners soft, like the rest of the desktop */
+[class*="message_"] { border-radius: 10px; }

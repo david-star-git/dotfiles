@@ -1,0 +1,55 @@
+# macglass palette: the one source of truth for the rice.
+# Edit a value here, run `python3 config/theme/macglass/generate.py`, and
+# kitty, tmux, nvim, eww, rofi, mako, hyprlock, Hyprland, LibreWolf and
+# Vesktop all pick it up. The generator also checks text contrast.
+
+[surface]
+bg       = "#1a1a1c"   # window background
+mantle   = "#151517"   # sidebars, status bars
+crust    = "#0f0f10"   # deepest layer
+glass    = "#262629"   # base tint of translucent popovers
+surface0 = "#2c2c2e"
+graphite = "#3a3a3d"
+line     = "#48484a"
+
+[text]
+fg        = "#e5e5e7"  # primary label
+subtext   = "#c7c7cc"
+secondary = "#a1a1a6"
+dim       = "#8e8e93"  # tertiary label, lifted from #6e6e73 for 4.5:1 contrast
+faint     = "#636366"  # decoration only, never text
+
+[accent]
+green        = "#30d158"  # the one accent: focus, selection, cursor, toggles on
+green_bright = "#32d74b"
+on_green     = "#10260f"  # text drawn on top of the accent
+
+[ansi]
+red    = "#ff453a"
+orange = "#ff9f0a"
+yellow = "#ffd60a"
+mint   = "#66d4a0"
+teal   = "#40c8e0"
+cyan   = "#64d2ff"
+blue   = "#0a84ff"
+indigo = "#5e5ce6"
+violet = "#bf5af2"
+pink   = "#ff7ab2"
+
+# Glass opacities, used by Hyprland rules, eww, rofi and mako.
+[glass]
+bar     = 0.52
+popover = 0.58
+window  = 0.84
+window_battery = 0.92
+island  = 0.84
+border_idle   = 0.09
+border_active = 0.26
+shadow  = 0.45
+
+[geometry]
+gaps_in      = 6
+gaps_out     = 12
+rounding     = 12
+popover_radius = 22
+bar_height   = 34

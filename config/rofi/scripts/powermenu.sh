@@ -1,93 +1,18 @@
 #!/usr/bin/env bash
+# Super+Escape: power menu in the Spotlight style.
+# Log out ends the session, and autologin brings you straight back to the lock screen.
 
-## Author : Aditya Shakya (adi1090x) — heavily trimmed
-## Rofi   : Power Menu (no confirmation step — immediate action)
+options=("Lock" "Sleep" "Log out" "Restart" "Shut down")
 
-# Current Theme
-dir="$HOME/.config/rofi/powermenu/type-4"
-theme='style-5'
+choice="$(printf '%s\n' "${options[@]}" | rofi -dmenu -i -no-default-config \
+    -config "$HOME/.config/rofi/spotlight.rasi" -format i -mesg "Power" \
+    -theme-str 'entry { placeholder: "Choose an action"; } listview { lines: 5; }')"
+[ -n "$choice" ] || exit 0
 
-# CMDs
-
-# Options
-shutdown=''  # power-off
-reboot=''  # refresh
-lock=''  # lock
-suspend=''  # moon (sleep)
-logout=''  # sign-out
-
-msg=$(printf 'See you soon.')
-
-# Rofi CMD
-rofi_cmd() {
-	rofi -dmenu \
-		-p "Goodbye ${USER}" \
-		-mesg "$msg" \
-		-theme ${dir}/${theme}.rasi \
-		-kb-custom-1 's' \
-		-kb-custom-2 'l' \
-		-kb-custom-3 'r'
-}
-
-# Pass variables to rofi dmenu
-run_rofi() {
-	echo -e "$lock\n$suspend\n$logout\n$reboot\n$shutdown" | rofi_cmd
-}
-
-do_lock() {
-	if [[ -x '/usr/bin/hyprlock' ]]; then
-		hyprlock
-	elif [[ -x '/usr/bin/betterlockscreen' ]]; then
-		betterlockscreen -l
-	elif [[ -x '/usr/bin/i3lock' ]]; then
-		i3lock
-	fi
-}
-
-do_logout() {
-	if [[ -n "$HYPRLAND_INSTANCE_SIGNATURE" ]]; then
-		hyprctl dispatch exit
-	elif [[ "$DESKTOP_SESSION" == 'openbox' ]]; then
-		openbox --exit
-	elif [[ "$DESKTOP_SESSION" == 'bspwm' ]]; then
-		bspc quit
-	elif [[ "$DESKTOP_SESSION" == 'i3' ]]; then
-		i3-msg exit
-	elif [[ "$DESKTOP_SESSION" == 'plasma' ]]; then
-		qdbus org.kde.ksmserver /KSMServer logout 0 0 0
-	fi
-}
-
-do_suspend() {
-	mpc -q pause
-	amixer set Master mute
-	systemctl suspend
-}
-
-# Actions — every path (bare s/l/r, or picking an item and pressing Enter,
-# or a mouse click) fires immediately. No confirmation step.
-chosen="$(run_rofi)"
-rc=$?
-case $rc in
-	10) systemctl poweroff; exit 0 ;;
-	11) do_lock; exit 0 ;;
-	12) systemctl reboot; exit 0 ;;
-esac
-
-case ${chosen} in
-    $shutdown)
-		systemctl poweroff
-        ;;
-    $reboot)
-		systemctl reboot
-        ;;
-    $lock)
-		do_lock
-        ;;
-    $suspend)
-		do_suspend
-        ;;
-    $logout)
-		do_logout
-        ;;
+case "${options[$choice]}" in
+    "Lock")     pidof hyprlock >/dev/null || hyprlock ;;
+    "Sleep")    systemctl suspend ;;
+    "Log out")  loginctl terminate-session "${XDG_SESSION_ID:-self}" ;;
+    "Restart")  systemctl reboot ;;
+    "Shut down") systemctl poweroff ;;
 esac

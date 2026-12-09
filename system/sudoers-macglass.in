@@ -1,0 +1,3 @@
+# Installed to /etc/sudoers.d/macglass (mode 0440). Lets the Control Center flip
+# the charge limit without a password. Nothing else.
+__USER__ ALL=(root) NOPASSWD: /usr/local/bin/macglass-charge-limit toggle, /usr/local/bin/macglass-charge-limit on, /usr/local/bin/macglass-charge-limit off

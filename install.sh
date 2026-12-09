@@ -1,34 +1,38 @@
 #!/bin/bash
 
 # =============================================================================
-# install.sh — dotfiles installer
+# install.sh - dotfiles installer
 #
 # Pure bash TUI, no external deps (no whiptail/dialog).
-# Controls: ↑↓ or j/k to navigate, Space to toggle, Enter to confirm, q quit.
+# Controls: up/down or j/k to navigate, Space to toggle, Enter to confirm, q quit.
 #
 # Repo layout this script assumes:
-#   config/home/     — dotfiles that live directly in $HOME (.zshrc, .mbsyncrc…)
-#   config/nvim/     — goes to ~/.config/nvim
-#   config/tmux/     — goes to ~/.config/tmux
-#   config/kitty/    — goes to ~/.config/kitty
-#   config/neomutt/  — goes to ~/.config/neomutt
-#   config/fastfetch/— goes to ~/.config/fastfetch
-#   config/theme/    — Kvantum, GTK configs and .themes
-#   config/hypr/     — goes to ~/.config/hypr
-#   config/eww/      — goes to ~/.config/eww
-#   fonts/           — goes to ~/.fonts
+#   config/home/     - dotfiles that live directly in $HOME (.zshrc, .mbsyncrc...)
+#   config/nvim/     - goes to ~/.config/nvim
+#   config/tmux/     - goes to ~/.config/tmux
+#   config/kitty/    - goes to ~/.config/kitty
+#   config/neomutt/  - goes to ~/.config/neomutt
+#   config/fastfetch/- goes to ~/.config/fastfetch
+#   config/theme/    - Kvantum, GTK configs and .themes
+#   config/hypr/     - goes to ~/.config/hypr (hyprland.lua, scripts/)
+#   config/eww/      - goes to ~/.config/eww (bar + Control Center)
+#   config/rofi/     - goes to ~/.config/rofi (Spotlight, Launchpad)
+#   config/mako/     - goes to ~/.config/mako (notifications)
+#   system/          - root-owned files: autologin, charge limit, sudoers
+#   assets/          - default wallpaper, copied to ~/Pictures/Wallpapers
+#   fonts/           - goes to ~/.fonts
 #
 # All configs are symlinked, never copied, so the repo is always the source
 # of truth. Editing a config file edits the repo directly.
 # =============================================================================
 
-# ── Privilege check ───────────────────────────────────────────────────────────
-# Never run as root — sudo is called explicitly only where elevated access is
+# -- Privilege check -----------------------------------------------------------
+# Never run as root - sudo is called explicitly only where elevated access is
 # actually required (pacman, sysctl, ufw, etc.).
 if [ "$EUID" -eq 0 ]; then
     echo ""
     echo "  Do NOT run this script as root."
-    echo "  Run as a normal user — sudo is used internally where needed."
+    echo "  Run as a normal user - sudo is used internally where needed."
     echo ""
     exit 1
 fi
@@ -54,10 +58,10 @@ FG_YELLOW="\033[93m"
 FG_RED="\033[91m"
 BG_SELECTED="\033[48;5;236m"
 
-ok()   { echo -e "${FG_GREEN}  ✔ $1${RESET}"; }
-info() { echo -e "${FG_CYAN}  → $1${RESET}"; }
+ok()   { echo -e "${FG_GREEN}  + $1${RESET}"; }
+info() { echo -e "${FG_CYAN}  > $1${RESET}"; }
 warn() { echo -e "${FG_YELLOW}  ! $1${RESET}"; }
-err()  { echo -e "${FG_RED}  ✘ $1${RESET}"; }
+err()  { echo -e "${FG_RED}  x $1${RESET}"; }
 
 # =============================================================================
 # Pure bash TUI checklist
@@ -90,7 +94,7 @@ tui_checklist() {
     tput civis    # hide cursor while drawing
     tput smcup    # switch to alternate screen buffer (restores terminal on exit)
 
-    # ── Draw function — redraws the entire screen on every keypress ───────────
+    # -- Draw function - redraws the entire screen on every keypress -----------
     _draw() {
         tput clear
         local COLUMNS; COLUMNS=$(tput cols 2>/dev/null || echo 80)
@@ -99,17 +103,17 @@ tui_checklist() {
 
         # Centered title box
         printf "\n${BOLD}${FG_CYAN}"
-        printf "%${pad}s╔"; printf '═%.0s' $(seq 1 $(( ${#title} + 2 ))); printf "╗\n"
-        printf "%${pad}s║ %s ║\n" "" "$title"
-        printf "%${pad}s╚"; printf '═%.0s' $(seq 1 $(( ${#title} + 2 ))); printf "╝${RESET}\n\n"
+        printf "%${pad}s+"; printf '=%.0s' $(seq 1 $(( ${#title} + 2 ))); printf "+\n"
+        printf "%${pad}s| %s |\n" "" "$title"
+        printf "%${pad}s+"; printf '=%.0s' $(seq 1 $(( ${#title} + 2 ))); printf "+${RESET}\n\n"
 
         # Checklist rows
         for i in "${!tags[@]}"; do
             local box="${FG_RED}[ ]${RESET}"
-            [[ "${states[$i]}" == "on" ]] && box="${FG_GREEN}[✔]${RESET}"
+            [[ "${states[$i]}" == "on" ]] && box="${FG_GREEN}[+]${RESET}"
 
             if [ "$i" -eq "$cursor" ]; then
-                printf "${BG_SELECTED}${BOLD}${FG_WHITE}  ▶ %b  %-14s  %s${RESET}\n" \
+                printf "${BG_SELECTED}${BOLD}${FG_WHITE}  > %b  %-14s  %s${RESET}\n" \
                     "$box" "${tags[$i]}" "${descs[$i]}"
             else
                 printf "    %b  ${DIM}%-14s  %s${RESET}\n" \
@@ -117,10 +121,10 @@ tui_checklist() {
             fi
         done
 
-        printf "\n${DIM}  ↑↓ navigate   Space toggle   Enter confirm   q quit${RESET}\n"
+        printf "\n${DIM}  up/down navigate   Space toggle   Enter confirm   q quit${RESET}\n"
     }
 
-    # ── Key reader — handles multi-byte escape sequences for arrow keys ───────
+    # -- Key reader - handles multi-byte escape sequences for arrow keys -------
     _read_key() {
         local key seq
         IFS= read -rsn1 key
@@ -132,7 +136,7 @@ tui_checklist() {
         printf '%s' "$key"
     }
 
-    # ── Main input loop ───────────────────────────────────────────────────────
+    # -- Main input loop -------------------------------------------------------
     while true; do
         _draw
         local key; key=$(_read_key)
@@ -171,25 +175,25 @@ tui_checklist() {
 # If src doesn't exist yet it's created as a directory.
 link() {
     local src="$1" dest="$2"
-    [ ! -e "$src" ] && { warn "Source $src missing — creating."; mkdir -p "$src"; }
+    [ ! -e "$src" ] && { warn "Source $src missing - creating."; mkdir -p "$src"; }
     { [ -L "$dest" ] || [ -d "$dest" ] || [ -f "$dest" ]; } && rm -rf "$dest"
     ln -s "$src" "$dest"
-    ok "Linked $(basename "$dest") → $src"
+    ok "Linked $(basename "$dest") > $src"
 }
 
 # --- link_home_files ---
 # Links every file and directory inside config/home/ directly into $HOME.
 # This handles all dotfiles that live at the root of the home directory
 # (.zshrc, .mbsyncrc, .scripts, etc.) without hardcoding each filename.
-# Adding a new dotfile to config/home/ is enough — no script changes needed.
+# Adding a new dotfile to config/home/ is enough - no script changes needed.
 link_home_files() {
     local home_config="$SCRIPT_DIR/config/home"
     if [ ! -d "$home_config" ]; then
-        warn "config/home/ not found — skipping home dotfile links."
+        warn "config/home/ not found - skipping home dotfile links."
         return
     fi
 
-    info "Linking config/home/* → $ORIGINAL_HOME/..."
+    info "Linking config/home/* > $ORIGINAL_HOME/..."
     while IFS= read -r -d '' src; do
         local name; name=$(basename "$src")
         link "$src" "$ORIGINAL_HOME/$name"
@@ -204,7 +208,7 @@ ensure_yay() {
     sudo pacman -Sy --noconfirm base-devel git
     local tmp; tmp=$(mktemp -d)
     git clone https://aur.archlinux.org/yay.git "$tmp"
-    pushd "$tmp" >/dev/null; makepkg -si --noconfirm; popd >/dev/null
+    pushd "$tmp" >/dev/null || return; makepkg -si --noconfirm; popd >/dev/null || return
     rm -rf "$tmp"
     ok "yay installed"
 }
@@ -223,7 +227,7 @@ install_zsh() {
     info "Installing zsh..."
     pacman_install zsh zsh-syntax-highlighting zsh-autosuggestions \
         zsh-completions zsh-history-substring-search yt-dlp ffmpeg
-    zsh_install zsh-command-not-found-git
+    yay_install zsh-command-not-found-git
     link_home_files
     if [ "$SHELL" != "$(which zsh)" ]; then
         chsh -s "$(which zsh)"
@@ -251,7 +255,7 @@ install_nvim() {
         ok "Packer cloned"
     fi
 
-    info "Syncing plugins headlessly — this may take a moment..."
+    info "Syncing plugins headlessly - this may take a moment..."
     nvim --headless -c 'autocmd User PackerComplete quitall' -c 'PackerSync' 2>/dev/null
     ok "nvim done"
 }
@@ -270,14 +274,14 @@ install_tmux() {
         info "Cloning TPM..."
         mkdir -p "$ORIGINAL_HOME/.tmux/plugins"
         git clone https://github.com/tmux-plugins/tpm "$tpm"
-        ok "TPM cloned — press Prefix+I inside tmux to install plugins"
+        ok "TPM cloned - press Prefix+I inside tmux to install plugins"
     fi
     ok "tmux done"
 }
 
 # --- kitty ---
 # Installs kitty terminal emulator and links its config from the repo.
-# Kitty reloads config live with Ctrl+Shift+F5 — no restart needed.
+# Kitty reloads config live with Ctrl+Shift+F5 - no restart needed.
 # Supports inline images via: kitty +kitten icat <file>
 install_kitty() {
     info "Installing kitty..."
@@ -288,15 +292,15 @@ install_kitty() {
 }
 
 # =============================================================================
-# Mailing list installer — sourced by install.sh
+# Mailing list installer - sourced by install.sh
 #
 # Provides install_mailing_list() which creates the Maildir structure and
 # links the neomutt config for a single mailing list.
 #
 # Usage (in install.sh or called directly):
-#   install_mailing_list "AUR"           — sets up ~/Mail/AUR
-#   install_mailing_list "OssSecurity"   — sets up ~/Mail/OssSecurity
-#   install_mailing_list "Arch"          — sets up ~/Mail/Arch
+#   install_mailing_list "AUR"           - sets up ~/Mail/AUR
+#   install_mailing_list "OssSecurity"   - sets up ~/Mail/OssSecurity
+#   install_mailing_list "Arch"          - sets up ~/Mail/Arch
 #
 # To add a new mailing list to the system:
 #   1. Create config/neomutt/lists/<name>.muttrc in the repo.
@@ -307,10 +311,10 @@ install_kitty() {
 
 # --- install_mailing_list ---
 # Creates the three standard Maildir subdirectories for a mailing list folder.
-# Maildir requires new/, cur/, and tmp/ to exist — without them mbsync and
+# Maildir requires new/, cur/, and tmp/ to exist - without them mbsync and
 # neomutt will refuse to use the folder.
 #
-# This function is idempotent — safe to run multiple times.
+# This function is idempotent - safe to run multiple times.
 install_mailing_list() {
     local name="$1"   # folder name under ~/Mail/, e.g. "AUR"
     local dir="$ORIGINAL_HOME/Mail/$name"
@@ -343,16 +347,16 @@ install_neomutt() {
     # wildcard source in neomuttrc doesn't produce an error on a fresh install.
     mkdir -p "$SCRIPT_DIR/config/neomutt/lists"
 
-    # ── Mailing list Maildir setup ────────────────────────────────────────────
+    # -- Mailing list Maildir setup --------------------------------------------
     # Add a call here for every mailing list you're subscribed to.
     # The folder name must match what mailsort.sh uses in its sort_mail calls.
     install_mailing_list "AUR"
     install_mailing_list "OssSecurity"
     install_mailing_list "Arch"
 
-    # ── mailsort ──────────────────────────────────────────────────────────────
+    # -- mailsort --------------------------------------------------------------
     # mailsort.sh lives in config/home/.scripts/ which link_home_files already
-    # symlinks wholesale to ~/.scripts/. No separate link is needed here —
+    # symlinks wholesale to ~/.scripts/. No separate link is needed here -
     # just ensure the script is executable in the repo so it works through
     # the symlink.
     chmod +x "$SCRIPT_DIR/config/home/.scripts/mailsort.sh"
@@ -368,7 +372,7 @@ install_neomutt() {
 #
 # Theme: Apple Dark Mode (macOS system colors), green accent (#30D158).
 # Everything under config/theme/gtk-themes, config/theme/icons, and
-# config/theme/WhiteSur-cursors is vendored directly in this repo — built
+# config/theme/WhiteSur-cursors is vendored directly in this repo - built
 # once from vinceliuice/WhiteSur-{gtk,icon,cursor}-theme with -c dark -t
 # green, so no network fetch or build step happens on install.
 #
@@ -400,62 +404,14 @@ install_theme() {
     ok "theme done"
 }
 
-# --- sddm ---
-# macOS Big Sur-style SDDM login theme (vinceliuice/WhiteSur-kde's sddm/
-# component, dark variant, accent recolored to our systemGreen #30D158).
-#
-# Vendored rather than fetched live: their installer picks a QML API
-# variant by detecting the installed Plasma version, which doesn't apply
-# here (no Plasma) and always falls back to the newest (6.2) anyway — so
-# this repo just ships that variant pre-selected, pre-renamed exactly the
-# way their own installer's `-dark` pass would rename it.
-#
-# Copied (not symlinked) into /usr/share/sddm/themes — the sddm greeter
-# runs as its own locked-down system user that can't traverse into a
-# regular user's home directory to follow a symlink back to this repo.
-#
-# Does NOT enable/switch your display manager — only installs the theme
-# and points SDDM's config at it. If you're not already using SDDM, this
-# won't do anything until you switch to it yourself:
-#   sudo systemctl disable <your-current-display-manager>
-#   sudo systemctl enable sddm
-install_sddm() {
-    info "Installing SDDM + Qt6 QML greeter deps..."
-    # org.kde.breeze.components actually ships inside plasma-workspace
-    # (SDDM's own bundled Breeze QML), NOT the separate "breeze" widget-
-    # style package — that was the wrong guess last round. plasma-
-    # workspace is a genuinely large dependency (most of the Plasma
-    # runtime) — that's the real cost of a Plasma-authored greeter theme,
-    # not something a smaller package substitutes for.
-    #
-    # Heads up: even KDE's own stock Breeze SDDM theme has open reports of
-    # "Library import requires a version" on Plasma 6 systems from QML
-    # version-import mismatches — this ecosystem is somewhat fragile in
-    # general right now, not a WhiteSur-specific issue. If this still
-    # doesn't load after this fix, that's the likely next culprit.
-    pacman_install sddm qt6-svg qt6-declarative qt6-quickcontrols2 qt6-multimedia \
-        libplasma plasma-workspace plasma5support
-
-    info "Installing WhiteSur-dark SDDM theme..."
-    sudo rm -rf /usr/share/sddm/themes/WhiteSur-dark
-    sudo cp -r "$SCRIPT_DIR/config/sddm/WhiteSur-dark" /usr/share/sddm/themes/WhiteSur-dark
-    sudo chmod -R a+rX /usr/share/sddm/themes/WhiteSur-dark
-
-    info "Activating theme..."
-    sudo mkdir -p /etc/sddm.conf.d
-    printf '[Theme]\nCurrent=WhiteSur-dark\n' | sudo tee /etc/sddm.conf.d/theme.conf >/dev/null
-
-    ok "sddm done"
-}
-
 # --- security ---
 # Hardens the system in three layers:
-#   1. UFW firewall  — deny all inbound by default, allow all outbound
-#   2. sysctl        — kernel and network hardening parameters
-#   3. Tor           — local SOCKS5 proxy on 127.0.0.1:9050
+#   1. UFW firewall  - deny all inbound by default, allow all outbound
+#   2. sysctl        - kernel and network hardening parameters
+#   3. Tor           - local SOCKS5 proxy on 127.0.0.1:9050
 #
 # Also disables services that widen the attack surface unnecessarily:
-# avahi (mDNS), cups (printing), bluetooth, sshd.
+# avahi (mDNS), cups (printing), sshd. Bluetooth stays on for the Control Center.
 # Re-enable any of them manually with: sudo systemctl enable --now <name>
 install_security() {
     info "Installing security packages..."
@@ -472,7 +428,7 @@ install_security() {
     ok "UFW enabled and set to start on boot"
 
     info "Disabling unused/risky services..."
-    for svc in avahi-daemon cups bluetooth sshd; do
+    for svc in avahi-daemon cups sshd; do
         systemctl is-enabled "$svc" &>/dev/null && \
             sudo systemctl disable --now "$svc" && ok "Disabled $svc"
     done
@@ -483,11 +439,11 @@ install_security() {
 kernel.kptr_restrict = 2
 # Restrict dmesg output to root only
 kernel.dmesg_restrict = 1
-# Reverse path filtering — drop packets whose source has no return route
+# Reverse path filtering - drop packets whose source has no return route
 # through the interface they arrived on (prevents IP spoofing)
 net.ipv4.conf.all.rp_filter = 1
 net.ipv4.conf.default.rp_filter = 1
-# Reject ICMP redirect messages — prevents route table poisoning
+# Reject ICMP redirect messages - prevents route table poisoning
 net.ipv4.conf.all.accept_redirects = 0
 net.ipv6.conf.all.accept_redirects = 0
 net.ipv4.conf.all.send_redirects = 0
@@ -501,7 +457,7 @@ EOF
     ok "sysctl hardening applied"
 
     info "Configuring Tor..."
-    # Local-only SOCKS5 proxy — not exposed to the network.
+    # Local-only SOCKS5 proxy - not exposed to the network.
     # Use: torsocks <command>  or point apps at 127.0.0.1:9050
     sudo tee /etc/tor/torrc >/dev/null <<'EOF'
 SocksPort 9050
@@ -529,126 +485,220 @@ install_vlc() {
     ok "VLC done"
 }
 
+# --- helpers used by the macglass components ---------------------------------
+
+# ensure_line FILE LINE: append LINE to FILE unless it is already there.
+ensure_line() {
+    local file="$1" line="$2"
+    touch "$file"
+    grep -qxF "$line" "$file" || printf '%s\n' "$line" >> "$file"
+}
+
+# rofi 2.x has native Wayland support; older setups need the rofi-wayland fork.
+install_rofi() {
+    local major
+    major="$(pacman -Si rofi 2>/dev/null | awk '/^Version/ { split($3, v, "."); print v[1]; exit }')"
+    if [ "${major:-0}" -ge 2 ]; then
+        info "Installing rofi..."
+        pacman_install rofi
+    else
+        info "Installing rofi (wayland fork)..."
+        yay_install rofi-wayland
+    fi
+    # Optional calculator for Spotlight. Not fatal if it is unavailable.
+    pacman_install libqalculate 2>/dev/null || true
+    yay_install rofi-calc 2>/dev/null || warn "rofi-calc not installed (Spotlight works without the calculator)"
+}
+
 # --- hyprland ---
-# Installs Hyprland and its supporting compositor stack, then links the
-# hyprland config directory from the repo.
-#
-# Stack:
-#   hyprland  — Wayland compositor
-#   rofi      — application launcher / dmenu replacement (wayland fork via yay)
-#
-# Config lives at: config/hypr/ → ~/.config/hypr
-# Edit hyprland.conf, keybinds.conf, autostart.conf, etc. there.
+# Compositor, lock/idle/night-light daemons, portals, clipboard, wallpaper
+# daemon and the tools the session scripts call. Config lives in config/hypr
+# (hyprland.lua plus scripts/), config/rofi and config/mako.
 install_hyprland() {
-    info "Installing Hyprland..."
-    pacman_install hyprland cliphist awww hyprcursor hyprlock tesseract tesseract-data-eng grim slurp wl-clipboard dolphin
-    # tesseract-data-deu tesseract-data-spa
+    info "Installing Hyprland stack..."
+    pacman_install hyprland hyprlock hypridle hyprsunset hyprpolkitagent \
+        xdg-desktop-portal-hyprland hyprcursor awww cliphist grim slurp wl-clipboard \
+        libnotify playerctl inotify-tools imagemagick fd papirus-icon-theme \
+        tesseract tesseract-data-eng dolphin mako python
+    install_rofi
 
-    info "Installing rofi (wayland fork)..."
-    yay_install rofi-wayland
+    info "Generating palette outputs..."
+    python3 "$SCRIPT_DIR/config/theme/macglass/generate.py" >/dev/null && ok "palette generated"
 
-    info "Linking hyprland config..."
+    info "Making scripts executable..."
+    chmod +x "$SCRIPT_DIR"/config/hypr/scripts/*.sh \
+             "$SCRIPT_DIR"/config/eww/scripts/*.sh \
+             "$SCRIPT_DIR"/config/rofi/scripts/*.sh \
+             "$SCRIPT_DIR"/config/kitty/shell.sh 2>/dev/null
+
+    info "Linking hyprland, rofi and mako config..."
     mkdir -p "$ORIGINAL_HOME/.config"
     link "$SCRIPT_DIR/config/hypr" "$ORIGINAL_HOME/.config/hypr"
     link "$SCRIPT_DIR/config/rofi" "$ORIGINAL_HOME/.config/rofi"
-
-    info "Linking wallpapers..."
-    link "$SCRIPT_DIR/wallpapers" "$ORIGINAL_HOME/wallpapers"
-    mkdir -p ~/.cache/awww
-
-    mkdir -p ~/Pictures
-
+    link "$SCRIPT_DIR/config/mako" "$ORIGINAL_HOME/.config/mako"
     link "$SCRIPT_DIR/config/dolphin" "$ORIGINAL_HOME/.config/dolphin"
+
+    # Wallpapers: a real folder (not a link), seeded with the default image.
+    # Drop more images in and the watcher offers to use them.
+    info "Setting up wallpaper folder..."
+    mkdir -p "$ORIGINAL_HOME/Pictures/Wallpapers" "$ORIGINAL_HOME/.cache/awww" "$ORIGINAL_HOME/.cache/hypr"
+    cp -n "$SCRIPT_DIR"/assets/wallpapers/* "$ORIGINAL_HOME/Pictures/Wallpapers/" 2>/dev/null
+    ok "Wallpapers: ~/Pictures/Wallpapers"
 
     ok "hyprland done"
 }
 
 # --- eww bar ---
-# Installs eww (ElKowars wacky widgets) and the full daemon/service stack it
-# needs. eww is the ENTIRE bar now — there's no separate waybar. The bar
-# itself (config/eww/eww.yuck, control_center.yuck, eww.scss) is a close
-# copy of https://github.com/223230/eww-mac-shell — top panel + one Control
-# Center popover, nothing more added on top yet. Packages that expose a
-# systemd service are enabled immediately so they are available as soon as
-# eww scripts run.
-#
-# Stack:
-#   eww                    — widget daemon (AUR)
-#   pipewire               — audio server (+ wireplumber session manager)
-#   xdg-desktop-portal-hyprland — screen-share / portal backend for Hyprland
-#   networkmanager         — network management daemon
-#   modemmanager           — mobile broadband support
-#   bluez                  — Bluetooth stack
-#   power-profiles-daemon  — CPU power-profile switching (performance/balanced/saver)
-#   brightnessctl          — backlight control (no root required)
-#   upower                 — battery info for the eww quick-settings footer
-#   mako                   — Wayland notification daemon
-#   rfkill                 — enable/disable wireless devices
-#   tor                    — anonymising proxy (scripts may query its status)
-#   jq                     — JSON processor used by bar scripts
-#   socat                  — socket relay used by bar scripts
-#   vnstat                 — network traffic statistics daemon
-#
-# Config lives at: config/eww/ → ~/.config/eww
-# Typical layout: eww.yuck, eww.scss, scripts/
+# eww draws the top bar, the Control Center and the calendar. The scripts in
+# config/eww/scripts read NetworkManager, ModemManager, BlueZ, PipeWire and
+# power-profiles-daemon, so those are installed and enabled here.
 install_eww() {
     info "Installing eww bar stack..."
-
-    info "Installing eww (AUR)..."
     yay_install eww-git wlogout
 
-    info "Installing pacman packages..."
     pacman_install \
         pipewire pipewire-pulse wireplumber \
-        xdg-desktop-portal-hyprland \
         networkmanager modemmanager \
         bluez bluez-utils \
-        power-profiles-daemon \
-        brightnessctl \
-        upower \
-        iptables \
-        mako \
-        rfkill \
-        tor \
-        jq socat \
-        vnstat \
-        python-gobject \
-        pamixer \
-        gtk-layer-shell \
-        gtk4-layer-shell
+        power-profiles-daemon brightnessctl upower \
+        iptables rfkill \
+        jq socat vnstat \
+        python-gobject pamixer \
+        gtk-layer-shell gtk4-layer-shell \
+        ttf-nerd-fonts-symbols-mono inter-font
 
-    info "Enabling systemd services..."
-    # Enable services that need to be running for eww scripts to query them.
-    # NetworkManager and ModemManager handle connection state.
-    # vnstatd accumulates traffic stats — must be running to produce data.
-    # power-profiles-daemon exposes the D-Bus interface bar scripts call.
-    # bluetooth is enabled here but leave the radio off by default (rfkill).
-    for svc in \
-        NetworkManager \
-        ModemManager \
-        bluetooth \
-        power-profiles-daemon \
-        vnstat; do
+    info "Enabling services..."
+    for svc in NetworkManager ModemManager bluetooth power-profiles-daemon vnstat; do
         sudo systemctl enable --now "$svc" \
             && ok "Enabled $svc" \
-            || warn "Could not enable $svc — may not be installed or already running"
+            || warn "Could not enable $svc"
     done
 
     info "Linking eww config..."
     mkdir -p "$ORIGINAL_HOME/.config"
     link "$SCRIPT_DIR/config/eww" "$ORIGINAL_HOME/.config/eww"
     link "$SCRIPT_DIR/config/wlogout" "$ORIGINAL_HOME/.config/wlogout"
-    link "$SCRIPT_DIR/config/mako" "$ORIGINAL_HOME/.config/mako"
 
-    # The bar's yuck files hardcode /usr/share/icons/WhiteSur[-dark]/... —
-    # that's the upstream repo's own convention (see config/eww/eww.yuck),
-    # left untouched. Point both names at our vendored icon set so those
-    # paths resolve; for these monochrome status-bar glyphs the accent
-    # variant makes no visible difference.
+    # Older eww configs referenced /usr/share/icons/WhiteSur paths. Keep them
+    # resolving for wlogout.
     sudo ln -sfn "$SCRIPT_DIR/config/theme/icons/WhiteSur-green-dark" /usr/share/icons/WhiteSur
     sudo ln -sfn "$SCRIPT_DIR/config/theme/icons/WhiteSur-green-dark" /usr/share/icons/WhiteSur-dark
 
     ok "eww bar done"
+}
+
+# --- session ---
+# Autologin on tty1 straight into Hyprland, which starts hyprlock first. The
+# disk is unlocked by LUKS at boot, so this is the second gate. tty2 stays a
+# normal login. Replaces a display manager (SDDM is disabled if enabled).
+install_session() {
+    info "Setting up autologin..."
+    local dm
+    for dm in sddm gdm lightdm greetd; do
+        if systemctl is-enabled "$dm" &>/dev/null; then
+            sudo systemctl disable "$dm" && ok "Disabled $dm (takes effect on reboot)"
+        fi
+    done
+
+    sudo mkdir -p /etc/systemd/system/getty@tty1.service.d
+    sed "s/__USER__/$ORIGINAL_USER/" "$SCRIPT_DIR/system/getty-autologin.conf.in" \
+        | sudo tee /etc/systemd/system/getty@tty1.service.d/autologin.conf >/dev/null
+    sudo install -Dm644 "$SCRIPT_DIR/system/logind-macglass.conf" /etc/systemd/logind.conf.d/macglass.conf
+    sudo systemctl daemon-reload
+    ok "getty autologin for $ORIGINAL_USER on tty1"
+
+    ensure_line "$ORIGINAL_HOME/.zprofile" '[ -r ~/.config/hypr/autologin.zsh ] && source ~/.config/hypr/autologin.zsh'
+    ok "$ORIGINAL_HOME/.zprofile starts Hyprland on tty1"
+    ok "session done (reboot to try it)"
+}
+
+# --- power ---
+# power-profiles-daemon for Saver/Balanced/Performance, plus a ThinkPad charge
+# limit for both batteries. The helper is COPIED to /usr/local/bin as root,
+# never symlinked: sudo runs it as root without a password, so it must not be
+# writable by your user.
+install_power() {
+    info "Installing power management..."
+    if pacman -Q tlp &>/dev/null; then
+        warn "TLP is installed and conflicts with power-profiles-daemon."
+        warn "Remove it with: sudo pacman -Rns tlp   (then re-run this step)"
+    fi
+    pacman_install power-profiles-daemon
+    sudo systemctl enable --now power-profiles-daemon
+
+    sudo install -Dm755 -o root -g root "$SCRIPT_DIR/system/macglass-charge-limit" /usr/local/bin/macglass-charge-limit
+    [ -e /etc/macglass/charge.conf ] || sudo install -Dm644 "$SCRIPT_DIR/system/charge.conf" /etc/macglass/charge.conf
+    sudo install -Dm644 "$SCRIPT_DIR/system/macglass-charge-limit.service" /etc/systemd/system/macglass-charge-limit.service
+    sudo install -Dm644 "$SCRIPT_DIR/system/99-macglass-battery.rules" /etc/udev/rules.d/99-macglass-battery.rules
+
+    local tmp; tmp="$(mktemp)"
+    sed "s/__USER__/$ORIGINAL_USER/" "$SCRIPT_DIR/system/sudoers-macglass.in" > "$tmp"
+    if sudo visudo -cf "$tmp" >/dev/null; then
+        sudo install -m440 -o root -g root "$tmp" /etc/sudoers.d/macglass
+        ok "sudoers rule installed (charge limit only)"
+    else
+        err "sudoers file failed validation, not installed"
+    fi
+    rm -f "$tmp"
+
+    sudo systemctl daemon-reload
+    sudo udevadm control --reload
+    sudo systemctl enable --now macglass-charge-limit.service \
+        && ok "Charge limit applied ($(sudo /usr/local/bin/macglass-charge-limit status))" \
+        || warn "Charge limit service failed (check: journalctl -u macglass-charge-limit)"
+    ok "power done"
+}
+
+# --- fingerprint (optional) ---
+# The T480's Synaptics 06cb:009a reader is not supported by stock libfprint.
+# python-validity (AUR) plus open-fprintd drive it. hyprlock talks to fprintd
+# over D-Bus, so no PAM edits are needed. Enroll afterwards with:
+#   fprintd-enroll
+install_fingerprint() {
+    info "Installing fingerprint support (python-validity)..."
+    if pacman -Q fprintd &>/dev/null; then
+        warn "Stock fprintd conflicts with open-fprintd. Remove it: sudo pacman -Rns fprintd"
+    fi
+    yay_install python-validity open-fprintd fprintd-clients
+    for svc in python3-validity open-fprintd; do
+        sudo systemctl enable --now "$svc" \
+            && ok "Enabled $svc" \
+            || warn "Could not enable $svc (check the AUR package for the current unit names)"
+    done
+    ok "fingerprint installed. Enroll with: fprintd-enroll"
+}
+
+# --- extras ---
+# LibreWolf and Vesktop themes, and the zsh prompt. LibreWolf needs a profile
+# to exist: start it once, close it, then run this step again.
+install_extras() {
+    info "Installing app themes..."
+    yay_install librewolf-bin vesktop-bin
+
+    local lw="$ORIGINAL_HOME/.librewolf" prof=""
+    if [ -r "$lw/profiles.ini" ]; then
+        prof="$(awk -F= '/^\[Install/ { inst = 1 } inst && /^Default=/ { print $2; exit }' "$lw/profiles.ini")"
+        [ -n "$prof" ] || prof="$(awk -F= '/^Path=/ { p = $2 } /^Default=1/ { print p; exit }' "$lw/profiles.ini")"
+    fi
+    if [ -n "$prof" ] && [ -d "$lw/$prof" ]; then
+        mkdir -p "$lw/$prof/chrome"
+        local f
+        for f in userChrome.css userContent.css palette.css; do
+            ln -sfn "$SCRIPT_DIR/config/librewolf/$f" "$lw/$prof/chrome/$f"
+        done
+        ln -sfn "$SCRIPT_DIR/config/librewolf/librewolf.overrides.cfg" "$lw/librewolf.overrides.cfg"
+        ok "LibreWolf themed (profile $prof)"
+    else
+        warn "No LibreWolf profile yet. Start LibreWolf once, close it, then re-run 'extras'."
+    fi
+
+    mkdir -p "$ORIGINAL_HOME/.config/vesktop/themes"
+    ln -sfn "$SCRIPT_DIR/config/vesktop/themes/macglass.theme.css" "$ORIGINAL_HOME/.config/vesktop/themes/macglass.theme.css"
+    ok "Vesktop theme linked (enable 'macglass' in Vesktop > Themes)"
+
+    ensure_line "$ORIGINAL_HOME/.zshrc" '[ -r ~/.config/zsh/prompt-macglass.zsh ] && source ~/.config/zsh/prompt-macglass.zsh'
+    ok "zsh prompt enabled"
+    ok "extras done"
 }
 
 # =============================================================================
@@ -658,49 +708,58 @@ install_eww() {
 main() {
     local selected=""
 
-    # Security and neomutt default to off — they need manual configuration
+    # Security and neomutt default to off - they need manual configuration
     # after install and can break things if applied blindly on a new machine.
     tui_checklist selected "dotfiles installer" \
         "zsh:zsh + plugins + default shell:on" \
         "nvim:neovim + packer + plugins:on" \
         "tmux:tmux + TPM:on" \
         "kitty:kitty terminal:on" \
-        "hyprland:Hyprland compositor + rofi:off" \
-        "eww:eww bar + full widget stack:off" \
-        "neomutt:neomutt + full mail stack:off" \
         "theme:Kvantum + GTK + fonts:on" \
-        "sddm:macOS-style SDDM login theme:off" \
-        "security:UFW + sysctl + Tor:off" \
+        "hyprland:Hyprland, lock, idle, rofi, wallpapers:on" \
+        "eww:eww bar + Control Center + services:on" \
+        "session:tty1 autologin into the lock screen:on" \
+        "power:power profiles + battery charge limit:on" \
+        "extras:LibreWolf, Vesktop, zsh prompt:on" \
         "fastfetch:fastfetch system info:on" \
+        "fingerprint:T480 fingerprint reader (AUR, optional):off" \
+        "neomutt:neomutt + full mail stack:off" \
+        "security:UFW + sysctl + Tor:off" \
         "vlc:VLC media player:off"
 
     if [ -z "$selected" ]; then
-        echo ""; warn "Nothing selected — nothing to do."; exit 0
+        echo ""; warn "Nothing selected - nothing to do."; exit 0
     fi
 
     echo ""
-    echo -e "${BOLD}${FG_CYAN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
+    echo -e "${BOLD}${FG_CYAN}==========================================${RESET}"
     echo -e "${BOLD}  Installing: ${FG_WHITE}$selected${RESET}"
-    echo -e "${BOLD}${FG_CYAN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
+    echo -e "${BOLD}${FG_CYAN}==========================================${RESET}"
     echo ""
 
-    [[ "$selected" == *"zsh"*       ]] && install_zsh
-    [[ "$selected" == *"nvim"*      ]] && install_nvim
-    [[ "$selected" == *"tmux"*      ]] && install_tmux
-    [[ "$selected" == *"kitty"*     ]] && install_kitty
-    [[ "$selected" == *"hyprland"*  ]] && install_hyprland
-    [[ "$selected" == *"eww"*       ]] && install_eww
-    [[ "$selected" == *"neomutt"*   ]] && install_neomutt
-    [[ "$selected" == *"theme"*     ]] && install_theme
-    [[ "$selected" == *"sddm"*      ]] && install_sddm
-    [[ "$selected" == *"security"*  ]] && install_security
-    [[ "$selected" == *"fastfetch"* ]] && install_fastfetch
-    [[ "$selected" == *"vlc"*       ]] && install_vlc
+    # Order matters: theme before hyprland (fonts), eww before security.
+    # Match whole words, "power" must not trigger on other tags.
+    has() { [[ " $selected " == *" $1 "* ]]; }
+    has zsh         && install_zsh
+    has nvim        && install_nvim
+    has tmux        && install_tmux
+    has kitty       && install_kitty
+    has theme       && install_theme
+    has hyprland    && install_hyprland
+    has eww         && install_eww
+    has session     && install_session
+    has power       && install_power
+    has fingerprint && install_fingerprint
+    has extras      && install_extras
+    has fastfetch   && install_fastfetch
+    has neomutt     && install_neomutt
+    has security    && install_security
+    has vlc         && install_vlc
 
     echo ""
-    echo -e "${BOLD}${FG_CYAN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
-    ok "All done! Log out and back in for shell changes to take effect."
-    echo -e "${BOLD}${FG_CYAN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
+    echo -e "${BOLD}${FG_CYAN}==========================================${RESET}"
+    ok "All done. Reboot to land on the lock screen. Check the setup with: scripts/doctor.sh"
+    echo -e "${BOLD}${FG_CYAN}==========================================${RESET}"
     echo ""
 }
 

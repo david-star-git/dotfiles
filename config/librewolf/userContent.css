@@ -1,0 +1,15 @@
+/* userContent.css : new tab and internal pages in macglass. */
+@import url("palette.css");
+
+@-moz-document url("about:home"), url("about:newtab"), url("about:blank"), url-prefix("about:") {
+  :root {
+    --newtab-background-color: var(--mg-bg) !important;
+    --newtab-background-color-secondary: var(--mg-surface0) !important;
+    --newtab-text-primary-color: var(--mg-fg) !important;
+    --in-content-page-background: var(--mg-bg) !important;
+    --in-content-page-color: var(--mg-fg) !important;
+    --in-content-primary-button-background: var(--mg-green) !important;
+    --in-content-primary-button-text-color: var(--mg-on-green) !important;
+  }
+  body { background: var(--mg-bg) !important; }
+}
