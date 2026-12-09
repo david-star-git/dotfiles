@@ -246,3 +246,4 @@ export SSH_AUTH_SOCK=$(gpgconf --list-dirs agent-ssh-socket)
 
 export TERMINAL=kitty
 export DL_DIR="$HOME/Videos"
+[ -r ~/.config/zsh/prompt-macglass.zsh ] && source ~/.config/zsh/prompt-macglass.zsh
