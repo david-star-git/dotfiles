@@ -5,6 +5,18 @@
 (defvar cc_open false)
 (defvar sound_open false)
 
+;; Optimistic UI: a click sets o_<name> at once so the tile reacts instantly,
+;; the real work runs in the background (scripts/toggle.sh), and the override
+;; is cleared when it finishes. "" means no override.
+(defvar o_wifi "")
+(defvar o_bluetooth "")
+(defvar o_wwan "")
+(defvar o_airplane "")
+(defvar o_dnd "")
+(defvar o_night "")
+(defvar o_profile "")
+(defvar o_limit "")
+
 ;; ---------------------------------------------------------------- data
 (deflisten workspaces :initial "[]" "~/.config/eww/scripts/listen.sh workspaces")
 (deflisten title      :initial ""   "~/.config/eww/scripts/listen.sh title")
@@ -112,17 +124,17 @@
   (box :class "popover cc" :orientation "v" :space-evenly false :spacing 12
     (box :class "tiles" :orientation "v" :space-evenly false :spacing 8
       (box :space-evenly true :spacing 8
-        (tile :icon "${wifi.icon}" :title "Wi-Fi" :sub "${wifi.enabled ? (wifi.connected ? wifi.ssid : 'Not connected') : 'Off'}"
-              :on {wifi.enabled} :action "~/.config/eww/scripts/act.sh wifi" :menu "~/.config/eww/scripts/menus.sh wifi")
-        (tile :icon "󰂯" :title "Bluetooth" :sub "${bluetooth.on ? (bluetooth.device != '' ? bluetooth.device : 'On') : 'Off'}"
-              :on {bluetooth.on} :action "~/.config/eww/scripts/act.sh bluetooth" :menu "~/.config/eww/scripts/menus.sh bluetooth"))
+        (tile :icon "${wifi.icon}" :title "Wi-Fi" :sub "${o_wifi == 'off' ? 'Off' : (o_wifi == 'on' ? 'On' : (wifi.enabled ? (wifi.connected ? wifi.ssid : 'Not connected') : 'Off'))}"
+              :on {o_wifi != '' ? o_wifi == 'on' : wifi.enabled} :key "wifi" :menu "~/.config/eww/scripts/menus.sh wifi")
+        (tile :icon "󰂯" :title "Bluetooth" :sub "${o_bluetooth == 'off' ? 'Off' : (o_bluetooth == 'on' ? 'On' : (bluetooth.on ? (bluetooth.device != '' ? bluetooth.device : 'On') : 'Off'))}"
+              :on {o_bluetooth != '' ? o_bluetooth == 'on' : bluetooth.on} :key "bluetooth" :menu "~/.config/eww/scripts/menus.sh bluetooth"))
       (box :space-evenly true :spacing 8
         (tile :icon "󰢽" :title "Mobile Data"
               :sub "${!wwan.present ? 'No modem' : (wwan.locked ? 'Tap to enter PIN' : (usage.text != '' ? usage.text : (wwan.data ? 'On' : 'Off')))}"
-              :on {wwan.present && wwan.data}
-              :action "~/.config/eww/scripts/act.sh ${wwan.locked ? 'sim-unlock' : 'wwan'}" :menu "~/.config/eww/scripts/menus.sh mobile")
-        (tile :icon "󰀝" :title "Airplane" :sub "${airplane ? 'On' : 'Off'}"
-              :on {airplane} :action "~/.config/eww/scripts/act.sh airplane" :menu "")))
+              :on {wwan.present && (o_wwan != '' ? o_wwan == 'on' : wwan.data)}
+              :key "wwan" :menu "~/.config/eww/scripts/menus.sh mobile")
+        (tile :icon "󰀝" :title "Airplane" :sub "${(o_airplane != '' ? o_airplane == 'on' : airplane) ? 'On' : 'Off'}"
+              :on {o_airplane != '' ? o_airplane == 'on' : airplane} :key "airplane" :menu "")))
 
     (box :class "card" :orientation "v" :space-evenly false :spacing 4
       (label :class "card-title" :halign "start" :text "Display")
@@ -159,9 +171,9 @@
         (label :class "card-title" :halign "start" :hexpand true :text "Power")
         (label :class "dim" :halign "end" :text "${battery.pct}%  ${battery.eta}"))
       (box :class "segments" :space-evenly true
-        (seg :label "Saver"       :on {profile == 'power-saver'}  :action "~/.config/eww/scripts/act.sh profile power-saver")
-        (seg :label "Balanced"    :on {profile == 'balanced'}     :action "~/.config/eww/scripts/act.sh profile balanced")
-        (seg :label "Performance" :on {profile == 'performance'}  :action "~/.config/eww/scripts/act.sh profile performance"))
+        (seg :label "Saver" :on {(o_profile != '' ? o_profile : profile) == 'power-saver'} :action "eww update o_profile=power-saver; ~/.config/eww/scripts/act.sh profile power-saver")
+        (seg :label "Balanced" :on {(o_profile != '' ? o_profile : profile) == 'balanced'} :action "eww update o_profile=balanced; ~/.config/eww/scripts/act.sh profile balanced")
+        (seg :label "Performance" :on {(o_profile != '' ? o_profile : profile) == 'performance'} :action "eww update o_profile=performance; ~/.config/eww/scripts/act.sh profile performance"))
       (for b in {battery.bats}
         (box :class "bat-row" :space-evenly false
           (label :class "dim" :halign "start" :hexpand true :text "${b.name}")
@@ -169,20 +181,22 @@
       (box :class "limit-row" :visible {limit.supported} :space-evenly false
         (box :orientation "v" :hexpand true :space-evenly false
           (label :class "limit-title" :halign "start" :text "Charge limit ${limit.limit}%")
-          (label :class "dim" :halign "start" :text "${limit.on ? 'Protects battery health' : 'Charging to full'}"))
-        (eventbox :cursor "pointer" :onclick "~/.config/eww/scripts/act.sh limit"
-          (box :class "switch ${limit.on ? 'on' : ''}" :valign "center" (box :class "knob")))))
+          (label :class "dim" :halign "start" :text "${(o_limit != '' ? o_limit == 'on' : limit.on) ? 'Protects battery health' : 'Charging to full'}"))
+        (eventbox :cursor "pointer"
+                  :onclick "eww update o_limit=${(o_limit != '' ? o_limit == 'on' : limit.on) ? 'off' : 'on'}; ~/.config/eww/scripts/act.sh limit"
+          (box :class "switch ${(o_limit != '' ? o_limit == 'on' : limit.on) ? 'on' : ''}" :valign "center" (box :class "knob")))))
 
     (box :space-evenly true :spacing 8
-      (tile :icon "󰂛" :title "Focus" :sub "${dnd ? 'On' : 'Off'}"
-            :on {dnd} :action "~/.config/eww/scripts/act.sh dnd" :menu "")
-      (tile :icon "󰖔" :title "Night Light" :sub "${night ? 'On' : 'Off'}"
-            :on {night} :action "~/.config/eww/scripts/act.sh night" :menu ""))))
+      (tile :icon "󰂛" :title "Focus" :sub "${(o_dnd != '' ? o_dnd == 'on' : dnd) ? 'On' : 'Off'}"
+            :on {o_dnd != '' ? o_dnd == 'on' : dnd} :key "dnd" :menu "")
+      (tile :icon "󰖔" :title "Night Light" :sub "${(o_night != '' ? o_night == 'on' : night) ? 'On' : 'Off'}"
+            :on {o_night != '' ? o_night == 'on' : night} :key "night" :menu ""))))
 
 ;; ---------------------------------------------------------------- widgets
-(defwidget tile [icon title sub on action menu]
+(defwidget tile [icon title sub on key menu]
   (box :class "tile ${on ? 'on' : ''}" :space-evenly false
-    (eventbox :cursor "pointer" :hexpand true :onclick action
+    (eventbox :cursor "pointer" :hexpand true
+              :onclick "eww update o_${key}=${on ? 'off' : 'on'}; ~/.config/eww/scripts/toggle.sh ${key} ${on ? 'off' : 'on'}"
       (box :space-evenly false :spacing 10
         (label :class "tile-icon" :text icon)
         (box :orientation "v" :valign "center" :halign "start" :space-evenly false

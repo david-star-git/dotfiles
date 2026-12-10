@@ -52,6 +52,13 @@ linked "$cfg/kitty" "$repo/config/kitty"
 linked "$cfg/tmux" "$repo/config/tmux"
 linked "$cfg/nvim" "$repo/config/nvim"
 
+section "Qt and GTK theme (Dolphin and friends)"
+need_cmd kvantummanager "package kvantum, needed for the Qt style" fail
+[ -e "$cfg/Kvantum/kvantum.kvconfig" ] && pass "Kvantum config linked" || fail "Kvantum config missing (run install.sh theme)"
+[ -e "$cfg/qt6ct/qt6ct.conf" ] && pass "qt6ct config linked" || fail "qt6ct config missing (run install.sh theme)"
+[ -e "$cfg/kdeglobals" ] && pass "kdeglobals linked" || warn "kdeglobals missing (run install.sh theme)"
+[ -d "$HOME/.local/share/icons/WhiteSur-green-dark" ] && pass "WhiteSur green icons present" || warn "WhiteSur icons missing (run install.sh theme)"
+
 section "Palette"
 if python3 "$repo/config/theme/macglass/generate.py" --check >/dev/null 2>&1; then
     pass "generated files match palette.toml"

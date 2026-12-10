@@ -1,6 +1,14 @@
 /* spotlight.rasi : centered glass search. Colors from palette.rasi (generated). */
 @import "palette.rasi"
 
+/* rofi's built-in theme paints every widget; make them all transparent so the
+   glass window shows through, then style the few that need color. */
+* {
+    background-color: transparent;
+    text-color: @fg;
+    border-color: transparent;
+}
+
 configuration {
     font: "SF Pro Text 15";
     show-icons: true;
@@ -28,7 +36,7 @@ window {
     location: north;
     anchor: north;
     y-offset: 22%;
-    width: 640px;
+    width: 720px;
     background-color: @glass;
     border: 1px;
     border-color: @hairline;
@@ -45,18 +53,19 @@ inputbar {
     padding: 12px 14px;
     spacing: 10px;
     background-color: transparent;
-    children: [ prompt, entry ];
+    children: [ textbox-prefix, entry ];
 }
 
-prompt {
-    enabled: true;
-    text-color: @dim;
-    font: "Symbols Nerd Font Mono 16";
+textbox-prefix {
+    expand: false;
     str: "󰍉";
+    text-color: @secondary;
+    font: "Symbols Nerd Font Mono 20";
     vertical-align: 0.5;
 }
 
 entry {
+    font: "SF Pro Text Light 22";
     placeholder: "Search";
     placeholder-color: @dim;
     text-color: @fg;

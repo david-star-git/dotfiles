@@ -233,6 +233,7 @@ hl.bind(mainMod .. " + V",     hl.dsp.exec_cmd(script("spotlight.sh", "clipboard
 -- Shell surfaces
 hl.bind(mainMod .. " + period", hl.dsp.exec_cmd("~/.config/eww/scripts/popover.sh toggle control-center"))
 hl.bind(mainMod .. " + comma",  hl.dsp.exec_cmd("makoctl mode -t do-not-disturb"))
+hl.bind(mainMod .. " + SHIFT + B", hl.dsp.exec_cmd("~/.config/eww/scripts/bar-restart.sh"))
 hl.bind(mainMod .. " + N",      hl.dsp.exec_cmd("makoctl restore"))
 hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd("~/.config/rofi/scripts/wallpaper.sh"))
 hl.bind(mainMod .. " + Escape",    hl.dsp.exec_cmd("bash ~/.config/rofi/scripts/powermenu.sh"))

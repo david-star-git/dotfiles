@@ -10,10 +10,21 @@ prompt() { # prompt LABEL [-password]
 
 wwan_modem() { mmcli -L 2>/dev/null | grep -o '/Modem/[0-9]*' | head -n1 | grep -o '[0-9]*$'; }
 
+# wwan_data [on|off]: connect or disconnect mobile data. Unlocks the SIM first
+# when it asks for a PIN.
 wwan_data() {
-    local con="macglass-mobile" apn
-    if nmcli -t -f TYPE,STATE con show --active | grep -q '^gsm:'; then
-        nmcli con down id "$con" >/dev/null 2>&1 || nmcli -t -f NAME,TYPE con show --active | awk -F: '$2=="gsm"{print $1}' | xargs -r -I{} nmcli con down id {}
+    local con="macglass-mobile" apn want="${1:-}" active=0 m
+    nmcli -t -f TYPE,STATE con show --active | grep -q '^gsm:' && active=1
+    if [ -z "$want" ]; then
+        if [ "$active" -eq 1 ]; then want=off; else want=on; fi
+    fi
+    if [ "$want" = "off" ]; then
+        nmcli con down id "$con" >/dev/null 2>&1
+        return
+    fi
+    m="$(wwan_modem)"
+    if [ -n "$m" ] && mmcli -m "$m" -K 2>/dev/null | awk -F' *: *' '$1 == "modem.generic.unlock-required" { print $2 }' | grep -q 'sim-pin'; then
+        sim_unlock
         return
     fi
     if ! nmcli -t -f NAME con show | grep -qx "$con"; then
@@ -48,24 +59,39 @@ shift
 case "$action" in
     ws)             workspace "$1" ;;
     wifi)
-        if [ "$(nmcli radio wifi)" = "enabled" ]; then nmcli radio wifi off; else nmcli radio wifi on; fi ;;
+        t="${1:-}"
+        [ -n "$t" ] || { [ "$(nmcli radio wifi)" = "enabled" ] && t=off || t=on; }
+        nmcli radio wifi "$t" ;;
     bluetooth)
-        if bluetoothctl show | grep -q 'Powered: yes'; then bluetoothctl power off; else bluetoothctl power on; fi ;;
+        t="${1:-}"
+        [ -n "$t" ] || { bluetoothctl show | grep -q 'Powered: yes' && t=off || t=on; }
+        bluetoothctl power "$t" ;;
     airplane)
-        if [ "$("$HOME/.config/eww/scripts/status.sh" airplane)" = "true" ]; then rfkill unblock all; else rfkill block all; fi ;;
-    wwan)           wwan_data ;;
+        t="${1:-}"
+        [ -n "$t" ] || { [ "$("$HOME/.config/eww/scripts/status.sh" airplane)" = "true" ] && t=off || t=on; }
+        if [ "$t" = "on" ]; then rfkill block all; else rfkill unblock all; fi ;;
+    wwan)           wwan_data "${1:-}" ;;
     sim-unlock)     sim_unlock ;;
-    dnd)            makoctl mode -t do-not-disturb >/dev/null ;;
+    dnd)
+        t="${1:-}"
+        [ -n "$t" ] || { makoctl mode | grep -q do-not-disturb && t=off || t=on; }
+        if [ "$t" = "on" ]; then makoctl mode -a do-not-disturb >/dev/null; else makoctl mode -r do-not-disturb >/dev/null; fi ;;
     night)
+        t="${1:-}"
+        [ -n "$t" ] || { [ "$(cat "$HOME/.cache/hypr/nightlight" 2>/dev/null)" = "on" ] && t=off || t=on; }
         mkdir -p "$HOME/.cache/hypr"
-        if [ "$(cat "$HOME/.cache/hypr/nightlight" 2>/dev/null)" = "on" ]; then
-            hyprctl hyprsunset identity >/dev/null && echo off > "$HOME/.cache/hypr/nightlight"
-        else
+        if [ "$t" = "on" ]; then
             hyprctl hyprsunset temperature 3800 >/dev/null && echo on > "$HOME/.cache/hypr/nightlight"
-        fi
-        ;;
-    profile)        powerprofilesctl set "$1" ;;
-    limit)          sudo -n /usr/local/bin/macglass-charge-limit toggle || notify-send -a power "Charge limit" "Helper is not installed. Run scripts/doctor.sh." ;;
+        else
+            hyprctl hyprsunset identity >/dev/null && echo off > "$HOME/.cache/hypr/nightlight"
+        fi ;;
+    profile)
+        powerprofilesctl set "$1"
+        eww update "profile=$1" o_profile= ;;
+    limit)
+        sudo -n /usr/local/bin/macglass-charge-limit toggle \
+            || notify-send -a power "Charge limit" "Helper is not installed. Run scripts/doctor.sh."
+        eww update "limit=$("$HOME/.config/eww/scripts/status.sh" limit)" o_limit= ;;
     volume)         wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ "$(awk -v v="$1" 'BEGIN { printf "%.2f", v / 100 }')" ;;
     mute)           wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle ;;
     mixer)          pactl set-sink-input-volume "$1" "${2%.*}%" ;;

@@ -2,6 +2,12 @@
 # status.sh battery|wwan|wifi|bluetooth|power|dnd|night|airplane|limit|usage|mixer|brightness
 # Prints one JSON value (or plain number) for eww defpoll.
 
+# Wrap slow system tools in a timeout: a hung daemon must never stall a poll.
+for _c in nmcli bluetoothctl mmcli powerprofilesctl makoctl rfkill brightnessctl pactl wpctl vnstat; do
+    eval "$_c() { timeout 3 \"\$(type -P $_c)\" \"\$@\"; }"
+done
+unset _c
+
 battery() {
     local now=0 full=0 power=0 charging=false plugged=false list="[]" b st n f p idx=0
     for b in /sys/class/power_supply/BAT*; do

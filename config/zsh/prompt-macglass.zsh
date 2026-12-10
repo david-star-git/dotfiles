@@ -2,7 +2,7 @@
 #
 #   (ERROR)-(Exit Code 127)-(Command not found)     <- only after a failed command
 #
-#   ~/dotfiles main >
+#   ~/dotfiles main >      ("~" gray, directory blue, branch pink, arrow green)
 #
 # Uses terminal color names (2 = System Green, 1 = red, 8 = dim), so it follows
 # kitty's palette. Sourced from ~/.zshrc. Replaces the old setprompt function.
@@ -11,8 +11,8 @@ autoload -Uz vcs_info add-zsh-hook
 setopt prompt_subst
 
 zstyle ':vcs_info:*' enable git
-zstyle ':vcs_info:git:*' formats ' %F{8}%b%f'
-zstyle ':vcs_info:git:*' actionformats ' %F{8}%b|%a%f'
+zstyle ':vcs_info:git:*' formats ' %F{5}%b%f'
+zstyle ':vcs_info:git:*' actionformats ' %F{5}%b|%a%f'
 
 _macglass_precmd() {
     local last=$?   # must be the first thing: the exit status of the last command
@@ -42,7 +42,17 @@ _macglass_precmd() {
     local arrow="%F{2}"
     (( EUID == 0 || last != 0 )) && arrow="%F{1}"
 
-    PROMPT="${err}"$'\n'"${who}%F{7}%3~%f${vcs_info_msg_0_} ${arrow}>%f "
+    # directory: "~" in gray, the rest in blue
+    local d="${(%):-%3~}"
+    d="${d//\%/%%}"
+    local dir
+    if [[ $d == \~* ]]; then
+        dir="%F{8}~%F{4}${d#\~}%f"
+    else
+        dir="%F{4}${d}%f"
+    fi
+
+    PROMPT="${err}"$'\n'"${who}${dir}${vcs_info_msg_0_} ${arrow}>%f "
 }
 
 add-zsh-hook precmd _macglass_precmd

@@ -39,7 +39,7 @@ pink   = "#ff7ab2"
 # Glass opacities, used by Hyprland rules, eww, rofi and mako.
 [glass]
 bar     = 0.52
-popover = 0.58
+popover = 0.76
 window  = 0.84
 window_battery = 0.92
 island  = 0.84

@@ -688,21 +688,27 @@ install_extras() {
     info "Installing app themes..."
     yay_install librewolf-bin vesktop-bin
 
-    local lw="$ORIGINAL_HOME/.librewolf" prof=""
-    if [ -r "$lw/profiles.ini" ]; then
-        prof="$(awk -F= '/^\[Install/ { inst = 1 } inst && /^Default=/ { print $2; exit }' "$lw/profiles.ini")"
-        [ -n "$prof" ] || prof="$(awk -F= '/^Path=/ { p = $2 } /^Default=1/ { print p; exit }' "$lw/profiles.ini")"
-    fi
-    if [ -n "$prof" ] && [ -d "$lw/$prof" ]; then
-        mkdir -p "$lw/$prof/chrome"
+    # LibreWolf keeps its profile in ~/.librewolf, or under ~/.config/librewolf
+    # on newer builds. Take the most recently used profile (newest prefs.js).
+    local root best="" newest=0 pj mtime
+    for root in "$ORIGINAL_HOME/.librewolf" "$ORIGINAL_HOME/.config/librewolf/librewolf" "$ORIGINAL_HOME/.config/librewolf"; do
+        [ -d "$root" ] || continue
+        while IFS= read -r pj; do
+            mtime="$(stat -c %Y "$pj")"
+            if [ "$mtime" -gt "$newest" ]; then newest="$mtime"; best="${pj%/prefs.js}"; fi
+        done < <(find "$root" -maxdepth 2 -name prefs.js 2>/dev/null)
+    done
+    if [ -n "$best" ]; then
+        mkdir -p "$best/chrome"
         local f
         for f in userChrome.css userContent.css palette.css; do
-            ln -sfn "$SCRIPT_DIR/config/librewolf/$f" "$lw/$prof/chrome/$f"
+            ln -sfn "$SCRIPT_DIR/config/librewolf/$f" "$best/chrome/$f"
         done
-        ln -sfn "$SCRIPT_DIR/config/librewolf/librewolf.overrides.cfg" "$lw/librewolf.overrides.cfg"
-        ok "LibreWolf themed (profile $prof)"
+        ln -sfn "$SCRIPT_DIR/config/librewolf/librewolf.overrides.cfg" "$(dirname "$best")/librewolf.overrides.cfg"
+        ok "LibreWolf themed (profile $best). Restart LibreWolf."
     else
-        warn "No LibreWolf profile yet. Start LibreWolf once, close it, then re-run 'extras'."
+        warn "No LibreWolf profile found (looked in ~/.librewolf and ~/.config/librewolf)."
+        warn "Start LibreWolf once, close it, then re-run 'extras'. Or tell me: find ~ -maxdepth 4 -name prefs.js"
     fi
 
     mkdir -p "$ORIGINAL_HOME/.config/vesktop/themes"
