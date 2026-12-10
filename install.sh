@@ -200,12 +200,25 @@ link_home_files() {
     done < <(find "$home_config" -maxdepth 1 -mindepth 1 -print0)
 }
 
-pacman_install() { sudo pacman -S --noconfirm --needed "$@"; }
+# One unknown package name makes pacman abort the whole transaction, so on
+# failure retry one by one and report what could not be installed.
+pacman_install() {
+    sudo pacman -S --noconfirm --needed "$@" && return 0
+    warn "Bulk install failed, retrying one package at a time..."
+    local pkg failed=()
+    for pkg in "$@"; do
+        sudo pacman -S --noconfirm --needed "$pkg" || failed+=("$pkg")
+    done
+    if [ "${#failed[@]}" -gt 0 ]; then
+        warn "Not installed: ${failed[*]}"
+        return 1
+    fi
+}
 
 ensure_yay() {
     command -v yay &>/dev/null && { ok "yay already installed"; return; }
     info "Installing yay AUR helper..."
-    sudo pacman -Sy --noconfirm base-devel git
+    sudo pacman -S --needed --noconfirm base-devel git
     local tmp; tmp=$(mktemp -d)
     git clone https://aur.archlinux.org/yay.git "$tmp"
     pushd "$tmp" >/dev/null || return; makepkg -si --noconfirm; popd >/dev/null || return
@@ -736,6 +749,12 @@ main() {
     echo -e "${BOLD}  Installing: ${FG_WHITE}$selected${RESET}"
     echo -e "${BOLD}${FG_CYAN}==========================================${RESET}"
     echo ""
+
+    # Full upgrade first. Installing packages against a newer package database
+    # than the installed system (a partial upgrade) breaks programs with
+    # "cannot open shared object file" errors.
+    info "Updating system packages..."
+    sudo pacman -Syu --noconfirm
 
     # Order matters: theme before hyprland (fonts), eww before security.
     # Match whole words, "power" must not trigger on other tags.

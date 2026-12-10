@@ -9,12 +9,19 @@ configuration {
     display-drun: "";
     sorting-method: "fzf";
     matching: "fuzzy";
-    kb-row-up: "Up,Control+k";
-    kb-row-down: "Down,Control+j";
-    kb-move-char-back: "Left";
-    kb-move-char-forward: "Right";
-    kb-element-prev: "Left,Control+h";
-    kb-element-next: "Right,Control+l";
+    /* Free the keys the grid navigation needs (defaults would collide). */
+    kb-remove-to-eol: "";
+    kb-accept-entry: "Return,KP_Enter";
+    kb-mode-complete: "";
+    kb-move-char-back: "";
+    kb-move-char-forward: "";
+    kb-remove-char-back: "BackSpace";
+    kb-element-next: "";
+    kb-element-prev: "";
+    kb-row-up: "Up,Control+p,Control+k";
+    kb-row-down: "Down,Control+n,Control+j";
+    kb-row-left: "Left,Control+Page_Up,Control+h";
+    kb-row-right: "Right,Control+Page_Down,Control+l";
 }
 
 window {

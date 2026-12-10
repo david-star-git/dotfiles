@@ -146,7 +146,6 @@ hl.config({
         force_default_wallpaper = 0,
         disable_hyprland_logo   = true,
         disable_splash_rendering = true,
-        vfr = true,
         mouse_move_enables_dpms = true,
         key_press_enables_dpms  = true,
         allow_session_lock_restore = true,
@@ -200,7 +199,7 @@ hl.window_rule({
     match = { title = "^(Picture-in-Picture)$" },
     float = true,
     pin   = true,
-    size  = "480x270",
+    size  = "480 270",
 })
 
 -- ---------------------------------------------------------- 6b. layer rules

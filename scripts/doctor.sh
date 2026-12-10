@@ -62,11 +62,20 @@ fi
 section "Hyprland config"
 if command -v Hyprland >/dev/null 2>&1; then
     out="$(Hyprland --verify-config -c "$cfg/hypr/hyprland.lua" 2>&1)"
-    if printf '%s' "$out" | grep -qiE 'error|fail|invalid'; then
-        fail "hyprland.lua has errors:"
-        printf '%s\n' "$out" | head -n 15 | sed 's/^/          /'
-    else
+    if printf '%s' "$out" | grep -qi 'config ok'; then
         pass "hyprland.lua verifies"
+    else
+        fail "hyprland.lua did not verify:"
+        printf '%s\n' "$out" | head -n 15 | sed 's/^/          /'
+    fi
+fi
+if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+    errs="$(hyprctl configerrors 2>/dev/null)"
+    if [ -z "$errs" ] || printf '%s' "$errs" | grep -qi 'no errors'; then
+        pass "running config has no errors"
+    else
+        fail "running config reports errors:"
+        printf '%s\n' "$errs" | head -n 15 | sed 's/^/          /'
     fi
 fi
 [ -f "$cfg/hypr/hyprland.conf" ] && warn "old hyprland.conf present next to hyprland.lua (delete it to avoid confusion)"
