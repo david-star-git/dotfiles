@@ -55,72 +55,79 @@ else
 fi
 
 # ── Prompt ────────────────────────────────────────────────────────────────────
-# cpu() is defined here rather than in a script because the prompt calls it on
-# every command — sourcing or subshelling it each time would be too slow.
-cpu() {
-    grep 'cpu ' /proc/stat \
-        | awk '{usage=($2+$4)*100/($2+$4+$5)} END {print usage}' \
-        | awk '{printf("%.1f\n", $1)}'
-}
+# macglass prompt: dir + git branch + green ">", with the error line after a
+# failed command. Source of truth is config/zsh/prompt-macglass.zsh in the repo.
+[ -r ~/.config/zsh/prompt-macglass.zsh ] && source ~/.config/zsh/prompt-macglass.zsh
 
-autoload -Uz colors && colors
-setopt PROMPT_SUBST
-
-setprompt() {
-    local LAST_COMMAND=$?
-    PROMPT=""
-
-    # Error line — only shown when the last command failed
-    if [[ $LAST_COMMAND -ne 0 ]]; then
-        PROMPT+="%F{black}(%F{red}ERROR%F{black})-(%F{red}Exit Code ${LAST_COMMAND}%F{black})-(%F{red}"
-        case $LAST_COMMAND in
-            1)   PROMPT+="General error" ;;
-            2)   PROMPT+="Missing keyword, command, or permission problem" ;;
-            126) PROMPT+="Permission denied / not executable" ;;
-            127) PROMPT+="Command not found" ;;
-            128) PROMPT+="Invalid argument to exit" ;;
-            129) PROMPT+="Signal 1" ;;
-            130) PROMPT+="Interrupted (Ctrl-C)" ;;
-            137) PROMPT+="Killed (SIGKILL)" ;;
-            *)   PROMPT+="Unknown error" ;;
-        esac
-        PROMPT+="%F{black})%f"$'\n'
-    fi
-
-    PROMPT+=$'\n'
-
-    # User — show hostname when connected over SSH
-    if [[ -n "$SSH_CLIENT" ]]; then
-        PROMPT+="%F{black}(%F{red}%n@%m"
-    else
-        PROMPT+="%F{black}(%F{red}%n"
-    fi
-
-    # Current directory (one level deep)
-    PROMPT+="%F{black}:%F{yellow}%1~%F{black})-"
-
-    # CPU usage, background jobs, open TCP connections
-    PROMPT+="(%F{magenta}CPU $(cpu)%%%F{black}:%F{magenta}%j"
-    if [[ -r /proc/net/tcp ]]; then
-        PROMPT+="%F{black}:%F{magenta}Net $(($(wc -l < /proc/net/tcp)-1))"
-    fi
-    PROMPT+="%F{black})-"
-
-    # Date and time
-    PROMPT+="%F{black}(%F{cyan}%D{%a} %D{%b-%-m} %F{blue}%D{%I:%M:%S%P}%F{black})"
-
-    PROMPT+=$'\n'
-
-    # Green > for user, red > for root
-    if [[ $EUID -ne 0 ]]; then
-        PROMPT+="%F{green}>%f "
-    else
-        PROMPT+="%F{red}>%f "
-    fi
-}
-
-autoload -Uz add-zsh-hook
-add-zsh-hook precmd setprompt
+# ── Prompt (old, disabled) ─────────────────────────────────────────────────────
+# Replaced by ~/.config/zsh/prompt-macglass.zsh (sourced above). To go back,
+# uncomment this block and comment out the source line.
+# # cpu() is defined here rather than in a script because the prompt calls it on
+# # every command — sourcing or subshelling it each time would be too slow.
+# cpu() {
+#     grep 'cpu ' /proc/stat \
+#         | awk '{usage=($2+$4)*100/($2+$4+$5)} END {print usage}' \
+#         | awk '{printf("%.1f\n", $1)}'
+# }
+#
+# autoload -Uz colors && colors
+# setopt PROMPT_SUBST
+#
+# setprompt() {
+#     local LAST_COMMAND=$?
+#     PROMPT=""
+#
+#     # Error line — only shown when the last command failed
+#     if [[ $LAST_COMMAND -ne 0 ]]; then
+#         PROMPT+="%F{black}(%F{red}ERROR%F{black})-(%F{red}Exit Code ${LAST_COMMAND}%F{black})-(%F{red}"
+#         case $LAST_COMMAND in
+#             1)   PROMPT+="General error" ;;
+#             2)   PROMPT+="Missing keyword, command, or permission problem" ;;
+#             126) PROMPT+="Permission denied / not executable" ;;
+#             127) PROMPT+="Command not found" ;;
+#             128) PROMPT+="Invalid argument to exit" ;;
+#             129) PROMPT+="Signal 1" ;;
+#             130) PROMPT+="Interrupted (Ctrl-C)" ;;
+#             137) PROMPT+="Killed (SIGKILL)" ;;
+#             *)   PROMPT+="Unknown error" ;;
+#         esac
+#         PROMPT+="%F{black})%f"$'\n'
+#     fi
+#
+#     PROMPT+=$'\n'
+#
+#     # User — show hostname when connected over SSH
+#     if [[ -n "$SSH_CLIENT" ]]; then
+#         PROMPT+="%F{black}(%F{red}%n@%m"
+#     else
+#         PROMPT+="%F{black}(%F{red}%n"
+#     fi
+#
+#     # Current directory (one level deep)
+#     PROMPT+="%F{black}:%F{yellow}%1~%F{black})-"
+#
+#     # CPU usage, background jobs, open TCP connections
+#     PROMPT+="(%F{magenta}CPU $(cpu)%%%F{black}:%F{magenta}%j"
+#     if [[ -r /proc/net/tcp ]]; then
+#         PROMPT+="%F{black}:%F{magenta}Net $(($(wc -l < /proc/net/tcp)-1))"
+#     fi
+#     PROMPT+="%F{black})-"
+#
+#     # Date and time
+#     PROMPT+="%F{black}(%F{cyan}%D{%a} %D{%b-%-m} %F{blue}%D{%I:%M:%S%P}%F{black})"
+#
+#     PROMPT+=$'\n'
+#
+#     # Green > for user, red > for root
+#     if [[ $EUID -ne 0 ]]; then
+#         PROMPT+="%F{green}>%f "
+#     else
+#         PROMPT+="%F{red}>%f "
+#     fi
+# }
+#
+# autoload -Uz add-zsh-hook
+# add-zsh-hook precmd setprompt
 
 # ── Script autoloader (recursive) ────────────────────────────────────────────
 #
@@ -246,4 +253,3 @@ export SSH_AUTH_SOCK=$(gpgconf --list-dirs agent-ssh-socket)
 
 export TERMINAL=kitty
 export DL_DIR="$HOME/Videos"
-[ -r ~/.config/zsh/prompt-macglass.zsh ] && source ~/.config/zsh/prompt-macglass.zsh
