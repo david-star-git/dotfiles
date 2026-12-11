@@ -48,3 +48,8 @@ pgrep -f "power-mode.sh --watch" >/dev/null || "$HOME/.config/hypr/scripts/power
 # Bar. The Control Center and calendar open on demand.
 eww daemon >>"$log" 2>&1
 eww open bar >>"$log" 2>&1
+
+# Native Spotlight and Control Panel stay resident (hidden) so they open instantly.
+for bin in macglass-spotlight macglass-control-panel; do
+    [ -x "$HOME/.local/bin/$bin" ] && "$HOME/.local/bin/$bin" preload >>"$log" 2>&1 &
+done

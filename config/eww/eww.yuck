@@ -60,7 +60,7 @@
       (bar-volume)
       (bar-battery)
       (eventbox :class "mod cc-btn ${cc_open ? 'active' : ''}" :cursor "pointer"
-                :onclick "~/.config/eww/scripts/popover.sh toggle control-center"
+                :onclick "~/.config/hypr/scripts/control-center.sh"
         (label :class "icon" :text "󰘮")))))
 
 (defwidget workspaces-pills []
@@ -85,8 +85,13 @@
 
 (defwidget bar-battery []
   (box :class "mod battery ${battery.pct <= 15 && !battery.plugged ? 'low' : ''} ${battery.charging ? 'charging' : ''}"
-       :space-evenly false :spacing 5
-    (label :class "icon" :text "${battery.icon}")
+       :space-evenly false :spacing 6
+    (box :class "batt" :space-evenly false :valign "center"
+      (overlay
+        (box :class "batt-shell")
+        (box :class "batt-fill" :halign "start" :valign "center"
+             :style "min-width: ${round(battery.pct * 0.17, 0)}px;"))
+      (box :class "batt-nub" :valign "center"))
     (label :class "txt" :text "${battery.pct}%")))
 
 ;; ---------------------------------------------------------------- closer

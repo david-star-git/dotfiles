@@ -16,7 +16,9 @@
 #   config/theme/    - Kvantum, GTK configs and .themes
 #   config/hypr/     - goes to ~/.config/hypr (hyprland.lua, scripts/)
 #   config/eww/      - goes to ~/.config/eww (bar + Control Center)
-#   config/rofi/     - goes to ~/.config/rofi (Spotlight, Launchpad)
+#   config/rofi/     - goes to ~/.config/rofi (Launchpad, fallback Spotlight)
+#   config/macglass/ - goes to ~/.config/macglass (styles for src/)
+#   src/             - C sources for Spotlight and the Control Panel
 #   config/mako/     - goes to ~/.config/mako (notifications)
 #   system/          - root-owned files: autologin, charge limit, sudoers
 #   assets/          - default wallpaper, copied to ~/Pictures/Wallpapers
@@ -600,6 +602,38 @@ install_eww() {
     ok "eww bar done"
 }
 
+# --- native shell (Spotlight + Control Panel, C and GTK4) ---
+# Sources live in src/. They are compiled here and installed to ~/.local/bin.
+# Build output stays in src/build (git ignores it). The look comes from the
+# stylesheets in config/macglass, so restyling needs no rebuild.
+install_native() {
+    info "Installing build tools and GTK4 libraries..."
+    pacman_install base-devel pkgconf gtk4 gtk4-layer-shell json-glib \
+        wl-clipboard cliphist playerctl fd
+
+    info "Generating palette outputs..."
+    python3 "$SCRIPT_DIR/config/theme/macglass/generate.py" >/dev/null && ok "palette generated"
+
+    info "Linking macglass styles..."
+    mkdir -p "$ORIGINAL_HOME/.config" "$ORIGINAL_HOME/.local/bin"
+    link "$SCRIPT_DIR/config/macglass" "$ORIGINAL_HOME/.config/macglass"
+    chmod +x "$SCRIPT_DIR"/config/eww/scripts/*.sh "$SCRIPT_DIR"/config/hypr/scripts/*.sh 2>/dev/null
+
+    info "Compiling src/spotlight and src/control_panel..."
+    if make -C "$SCRIPT_DIR/src" PREFIX="$ORIGINAL_HOME/.local" install; then
+        ok "Installed macglass-spotlight and macglass-control-panel to ~/.local/bin"
+        # Restart the resident copies so a rebuild takes effect now.
+        if pgrep -x macglass-spotlight >/dev/null || pgrep -x macglass-control-panel >/dev/null; then
+            "$ORIGINAL_HOME/.local/bin/macglass-spotlight" quit >/dev/null 2>&1
+            "$ORIGINAL_HOME/.local/bin/macglass-control-panel" quit >/dev/null 2>&1
+            ok "Old panels stopped; they restart on the next key press"
+        fi
+    else
+        warn "Build failed. The rofi Spotlight and eww Control Center keep working as fallback."
+    fi
+    ok "native shell done"
+}
+
 # --- session ---
 # Autologin on tty1 straight into Hyprland, which starts hyprlock first. The
 # disk is unlocked by LUKS at boot, so this is the second gate. tty2 stays a
@@ -736,7 +770,8 @@ main() {
         "kitty:kitty terminal:on" \
         "theme:Kvantum + GTK + fonts:on" \
         "hyprland:Hyprland, lock, idle, rofi, wallpapers:on" \
-        "eww:eww bar + Control Center + services:on" \
+        "eww:eww bar + calendar + services:on" \
+        "native:Spotlight + Control Panel (C, GTK4):on" \
         "session:tty1 autologin into the lock screen:on" \
         "power:power profiles + battery charge limit:on" \
         "extras:LibreWolf, Vesktop, zsh prompt:on" \
@@ -772,6 +807,7 @@ main() {
     has theme       && install_theme
     has hyprland    && install_hyprland
     has eww         && install_eww
+    has native      && install_native
     has session     && install_session
     has power       && install_power
     has fingerprint && install_fingerprint

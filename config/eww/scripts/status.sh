@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # status.sh battery|wwan|wifi|bluetooth|power|dnd|night|airplane|limit|usage|mixer|brightness
-# Prints one JSON value (or plain number) for eww defpoll.
+#           volume|media|wifilist|btlist
+# Prints one JSON value (or plain number). Used by the eww bar and by the
+# Control Panel (src/control_panel).
 
 # Wrap slow system tools in a timeout: a hung daemon must never stall a poll.
-for _c in nmcli bluetoothctl mmcli powerprofilesctl makoctl rfkill brightnessctl pactl wpctl vnstat; do
+for _c in nmcli bluetoothctl mmcli powerprofilesctl makoctl rfkill brightnessctl pactl wpctl vnstat playerctl; do
     eval "$_c() { timeout 3 \"\$(type -P $_c)\" \"\$@\"; }"
 done
 unset _c
@@ -59,11 +61,17 @@ wwan() {
     lock="$(get modem.generic.unlock-required)"
     tech="$(get 'modem.generic.access-technologies.value[1]')"
     nmcli -t -f TYPE,STATE con show --active 2>/dev/null | grep -q '^gsm:' && data=true
+    local profile=false apn=""
+    if nmcli -t -f NAME con show 2>/dev/null | grep -qx macglass-mobile; then
+        profile=true
+        apn="$(nmcli -g gsm.apn con show macglass-mobile 2>/dev/null)"
+    fi
     case "$tech" in lte) tech=LTE ;; umts|hspa|hspa-plus) tech=3G ;; gsm|gprs|edge) tech=2G ;; 5gnr) tech=5G ;; esac
     [ "$carrier" = "--" ] && carrier=""
     jq -cn --arg state "$state" --arg carrier "$carrier" --arg tech "$tech" --arg lock "$lock" \
-        --argjson q "${q:-0}" --argjson data "$data" \
+        --argjson q "${q:-0}" --argjson data "$data" --argjson profile "$profile" --arg apn "$apn" \
         '{present:true, state:$state, carrier:$carrier, tech:$tech, quality:$q, locked:($lock != "--" and $lock != ""), data:$data,
+          profile:$profile, apn:$apn,
           registered:($state == "registered" or $state == "connected" or $state == "connecting")}'
 }
 
@@ -137,7 +145,61 @@ mixer() {
 
 brightness() { brightnessctl -m 2>/dev/null | awk -F, '{ gsub("%", "", $4); print $4 }'; }
 
+volume() {
+    local out vol muted=false
+    out="$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null)"
+    vol="$(awk '{ printf "%d", $2 * 100 + 0.5 }' <<<"$out")"
+    grep -q MUTED <<<"$out" && muted=true
+    jq -cn --argjson v "${vol:-0}" --argjson m "$muted" '{vol:$v, muted:$m}'
+}
+
+media() {
+    local line status artist title art
+    line="$(playerctl metadata --format '{{status}}|{{artist}}|{{title}}|{{mpris:artUrl}}' 2>/dev/null | head -n1)"
+    IFS='|' read -r status artist title art <<<"$line"
+    art="${art#file://}"
+    case "$art" in http*) art="" ;; esac
+    jq -cn --arg s "$status" --arg a "$artist" --arg t "$title" --arg r "$art" \
+        '{active: ($s != ""), status: $s, artist: $a, title: $t, art: $r}'
+}
+
+# Visible Wi-Fi networks, one entry per SSID, active first, then by signal.
+wifilist() {
+    local saved
+    saved="$(nmcli -t -f TYPE,NAME con show 2>/dev/null | sed -n 's/^802-11-wireless://p')"
+    nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY dev wifi list 2>/dev/null \
+        | sed 's/\\:/\x01/g' \
+        | awk -F: '$2 != "" { print $1 "\t" $2 "\t" $3 "\t" $4 }' \
+        | sed 's/\x01/:/g' \
+        | jq -Rcs --arg saved "$saved" '
+            ($saved | split("\n")) as $s
+            | split("\n") | map(select(length > 0) | split("\t"))
+            | map({ ssid: .[1],
+                    signal: ((.[2] | tonumber?) // 0),
+                    secure: ((.[3] // "") | (. != "" and . != "--")),
+                    active: (.[0] == "*"),
+                    saved: (.[1] as $n | any($s[]; . == $n)) })
+            | group_by(.ssid) | map(sort_by(-.signal) | .[0])
+            | sort_by([(.active | not), -.signal])'
+}
+
+# Known Bluetooth devices, connected first, then paired, then nearby.
+btlist() {
+    local mac name info p c
+    bluetoothctl devices 2>/dev/null | while read -r _ mac name; do
+        [ -n "$mac" ] || continue
+        info="$(bluetoothctl info "$mac" 2>/dev/null)"
+        p=no; c=no
+        grep -q 'Paired: yes' <<<"$info" && p=yes
+        grep -q 'Connected: yes' <<<"$info" && c=yes
+        printf '%s\t%s\t%s\t%s\n' "$mac" "$name" "$p" "$c"
+    done | jq -Rcs '
+        split("\n") | map(select(length > 0) | split("\t"))
+        | map({ mac: .[0], name: .[1], paired: (.[2] == "yes"), connected: (.[3] == "yes") })
+        | sort_by([(.connected | not), (.paired | not), .name])'
+}
+
 case "${1:-}" in
-    battery|wwan|wifi|bluetooth|power|dnd|night|airplane|limit|usage|mixer|brightness) "$1" ;;
-    *) echo "usage: status.sh battery|wwan|wifi|bluetooth|power|dnd|night|airplane|limit|usage|mixer|brightness" >&2; exit 2 ;;
+    battery|wwan|wifi|bluetooth|power|dnd|night|airplane|limit|usage|mixer|brightness|volume|media|wifilist|btlist) "$1" ;;
+    *) echo "usage: status.sh battery|wwan|wifi|bluetooth|power|dnd|night|airplane|limit|usage|mixer|brightness|volume|media|wifilist|btlist" >&2; exit 2 ;;
 esac

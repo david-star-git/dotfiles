@@ -47,10 +47,18 @@ section "Config links"
 linked "$cfg/hypr" "$repo/config/hypr"
 linked "$cfg/eww" "$repo/config/eww"
 linked "$cfg/rofi" "$repo/config/rofi"
+linked "$cfg/macglass" "$repo/config/macglass"
 linked "$cfg/mako" "$repo/config/mako"
 linked "$cfg/kitty" "$repo/config/kitty"
 linked "$cfg/tmux" "$repo/config/tmux"
 linked "$cfg/nvim" "$repo/config/nvim"
+
+section "Native shell (Spotlight, Control Panel)"
+for b in macglass-spotlight macglass-control-panel; do
+    [ -x "$HOME/.local/bin/$b" ] && pass "$b built" || fail "$b missing (run install.sh native)"
+done
+pkg-config --exists gtk4-layer-shell-0 2>/dev/null && pass "gtk4-layer-shell present" || warn "gtk4-layer-shell not found (needed to rebuild)"
+[ -f "$cfg/macglass/palette.css" ] && pass "palette.css present" || fail "palette.css missing (run theme/generate.py)"
 
 section "Qt and GTK theme (Dolphin and friends)"
 need_cmd kvantummanager "package kvantum, needed for the Qt style" fail
@@ -154,6 +162,9 @@ if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
     pgrep -x awww-daemon >/dev/null && pass "awww-daemon running" || fail "awww-daemon not running"
     eww ping >/dev/null 2>&1 && pass "eww daemon responds" || fail "eww daemon not running (see $HOME/.cache/hypr/session.log)"
     eww active-windows 2>/dev/null | grep -q '^bar' && pass "bar is open" || fail "bar not open"
+    for b in macglass-spotlight macglass-control-panel; do
+        pgrep -x "$b" >/dev/null && pass "$b resident" || warn "$b not resident (starts on first key press)"
+    done
 else
     warn "not inside a Hyprland session, skipped"
 fi

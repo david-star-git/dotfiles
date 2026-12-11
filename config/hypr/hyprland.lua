@@ -213,6 +213,18 @@ for _, ns in ipairs({ "eww-bar", "eww-cc", "eww-calendar", "rofi", "notification
         ignore_alpha = 0.2,
     })
 end
+-- Native Spotlight and Control Panel (src/). Their windows cover the screen to
+-- catch outside clicks, so only blur strongly tinted pixels (the glass card).
+for _, ns in ipairs({ "macglass-spotlight", "macglass-cc" }) do
+    hl.layer_rule({
+        name  = "glass-" .. ns,
+        match = { namespace = "^" .. ns .. "$" },
+        blur  = true,
+        ignore_alpha = 0.5,
+    })
+end
+hl.layer_rule({ name = "native-cc-motion",   match = { namespace = "^macglass-cc$" },        animation = "popin 92%" })
+hl.layer_rule({ name = "native-spot-motion", match = { namespace = "^macglass-spotlight$" }, animation = "popin 94%" })
 hl.layer_rule({ name = "popover-motion", match = { namespace = "^(eww-cc|eww-calendar)$" }, animation = "popin 92%" })
 hl.layer_rule({ name = "launcher-motion", match = { namespace = "^rofi$" },                animation = "popin 94%" })
 hl.layer_rule({ name = "island-motion",  match = { namespace = "^notifications$" },        animation = "slide top" })
@@ -231,7 +243,7 @@ hl.bind(mainMod .. " + A",     hl.dsp.exec_cmd(script("launchpad.sh")))
 hl.bind(mainMod .. " + V",     hl.dsp.exec_cmd(script("spotlight.sh", "clipboard")))
 
 -- Shell surfaces
-hl.bind(mainMod .. " + period", hl.dsp.exec_cmd("~/.config/eww/scripts/popover.sh toggle control-center"))
+hl.bind(mainMod .. " + period", hl.dsp.exec_cmd(script("control-center.sh")))
 hl.bind(mainMod .. " + comma",  hl.dsp.exec_cmd("makoctl mode -t do-not-disturb"))
 hl.bind(mainMod .. " + SHIFT + B", hl.dsp.exec_cmd("~/.config/eww/scripts/bar-restart.sh"))
 hl.bind(mainMod .. " + N",      hl.dsp.exec_cmd("makoctl restore"))

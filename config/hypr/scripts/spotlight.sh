@@ -4,6 +4,13 @@
 # (and the calculator when the rofi-calc plugin is installed).
 # Super+V opens clipboard history directly. Pressing the key again closes it.
 
+# The native Spotlight (src/spotlight) is a resident process: running it again
+# toggles it. The rofi version below is the fallback when it is not built.
+native="$HOME/.local/bin/macglass-spotlight"
+if [ -x "$native" ]; then
+    exec "$native" "${1:-toggle}"
+fi
+
 pkill -x rofi && exit 0
 
 theme="$HOME/.config/rofi/spotlight.rasi"
