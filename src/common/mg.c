@@ -142,6 +142,17 @@ static char *read_file(const char *path)
     return text;
 }
 
+static void on_css_error(GtkCssProvider *provider, GtkCssSection *section, GError *error,
+                         gpointer user)
+{
+    (void)provider;
+    (void)user;
+    char *where = section != NULL ? gtk_css_section_to_string(section) : g_strdup("?");
+
+    g_printerr("macglass: css %s: %s\n", where, error->message);
+    g_free(where);
+}
+
 void mg_style_init(const char *stylesheet)
 {
     GtkSettings *settings = gtk_settings_get_default();
@@ -165,15 +176,68 @@ void mg_style_init(const char *stylesheet)
     }
     else
     {
-        char *all = g_strconcat(pal, "\n", css, NULL);
+        /* Resolve the palette ourselves instead of relying on @define-color,
+         * so any GTK version sees plain literal colors. Longest names first,
+         * because mg_tile is a prefix of mg_tile_hover. */
+        GString *all = g_string_new(css);
+        GPtrArray *names = g_ptr_array_new_with_free_func(g_free);
+        GPtrArray *values = g_ptr_array_new_with_free_func(g_free);
+        char **lines = g_strsplit(pal, "\n", -1);
+
+        for (int i = 0; lines[i] != NULL; i++)
+        {
+            const char *prefix = "@define-color ";
+            if (!g_str_has_prefix(lines[i], prefix))
+            {
+                continue;
+            }
+            char *rest = lines[i] + strlen(prefix);
+            char *sp = strchr(rest, ' ');
+            char *semi = strrchr(rest, ';');
+            if (sp == NULL || semi == NULL || semi < sp)
+            {
+                continue;
+            }
+            g_ptr_array_add(names, g_strndup(rest, (gsize)(sp - rest)));
+            g_ptr_array_add(values, g_strndup(sp + 1, (gsize)(semi - sp - 1)));
+        }
+        g_strfreev(lines);
+        for (guint pass = 0; pass < names->len; pass++)
+        {
+            guint best = G_MAXUINT;
+            gsize best_len = 0;
+
+            for (guint i = 0; i < names->len; i++)
+            {
+                gsize len = names->pdata[i] != NULL ? strlen(names->pdata[i]) : 0;
+                if (len > best_len)
+                {
+                    best_len = len;
+                    best = i;
+                }
+            }
+            if (best == G_MAXUINT)
+            {
+                break;
+            }
+            char *needle = g_strconcat("@", (char *)names->pdata[best], NULL);
+            g_string_replace(all, needle, values->pdata[best], 0);
+            g_free(needle);
+            g_free(names->pdata[best]);
+            names->pdata[best] = NULL;
+        }
+        g_ptr_array_free(names, TRUE);
+        g_ptr_array_free(values, TRUE);
+
         GtkCssProvider *provider = gtk_css_provider_new();
 
-        gtk_css_provider_load_from_string(provider, all);
+        g_signal_connect(provider, "parsing-error", G_CALLBACK(on_css_error), NULL);
+        gtk_css_provider_load_from_string(provider, all->str);
         gtk_style_context_add_provider_for_display(
             gdk_display_get_default(), GTK_STYLE_PROVIDER(provider),
             GTK_STYLE_PROVIDER_PRIORITY_USER);
         g_object_unref(provider);
-        g_free(all);
+        g_string_free(all, TRUE);
     }
     g_free(pal);
     g_free(css);

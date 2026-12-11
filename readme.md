@@ -10,8 +10,9 @@ glass panels, Apple-style spring motion. Everything comes from this repo and
 - Control Center (Super+.) with Wi-Fi, Bluetooth, mobile data, airplane mode, brightness,
   volume plus a per-app mixer, now playing, power profile, both batteries,
   charge limit, Focus and Night Light
-- Spotlight (Super+D or Super+Space) for apps and files, Tab for clipboard history
-  and the calculator. Launchpad (Super+A) is the icon grid.
+- Spotlight (Super+D or Super+Space) for apps, files, clipboard history and a
+  calculator. Tab cycles scopes, `>cmd` runs a command, Ctrl+Return opens in kitty.
+  Launchpad (Super+A) is the rofi icon grid.
 - Lock screen with a big clock and fingerprint support. Autologin on tty1 lands
   on it, and the LUKS passphrase is the real boot gate.
 - Notifications as glass pills at the top, grouped, with a Focus mode
@@ -24,7 +25,8 @@ glass panels, Apple-style spring motion. Everything comes from this repo and
     ./install.sh
 
 Pick components in the checklist. The new ones are `hyprland`, `eww`, `session`,
-`power`, `extras` and (optional) `fingerprint`. The script is safe to run again.
+`native` (builds Spotlight and the Control Center), `power`, `extras` and
+(optional) `fingerprint`. The script is safe to run again.
 Afterwards:
 
     scripts/doctor.sh
@@ -67,11 +69,36 @@ That rewrites the colors for kitty, tmux, nvim, eww, rofi, mako, hyprlock,
 Hyprland, LibreWolf and Vesktop, and prints a contrast check. `--check` fails if
 a generated file is out of date.
 
-## Text input
+## Native Spotlight and Control Center
 
-Anything that needs typing opens a small rofi prompt: Wi-Fi passwords, hidden
-networks, the SIM PIN and the APN. Right chevron on the Wi-Fi, Bluetooth and
-Mobile Data tiles opens the pickers. The tile itself toggles.
+Both are small C programs (GTK4 + gtk4-layer-shell) in `src/`. `./install.sh native`
+installs the build dependencies and runs `make -C src install`, which puts
+`macglass-spotlight` and `macglass-control-panel` in `~/.local/bin`. They stay
+resident (preloaded by `session-start.sh`) so opening is instant, and they
+reuse `config/eww/scripts/status.sh` and `act.sh` as backends. Buttons update the
+screen first and the system state follows in the background.
+
+    macglass-spotlight [toggle|preload|quit|clipboard]
+    macglass-control-panel [toggle|preload|quit|wifi|bluetooth|mobile]
+
+Wi-Fi passwords, hidden networks, the SIM PIN and the APN are typed into real
+GTK entries inside the panel. The Wi-Fi password is handed to `nmcli` as an
+argument, so it is visible in the process list for a moment. Right chevrons on
+the Wi-Fi, Bluetooth and Mobile tiles open the pickers.
+
+Styling is runtime CSS in `config/macglass/` (linked to `~/.config/macglass`).
+`palette.css` is generated, so changing colors needs no rebuild. Glyph code
+points live in `src/common/glyphs.h`. Env overrides: `MACGLASS_SCRIPTS`,
+`MACGLASS_CONFIG`. If the binaries are missing, the old rofi Spotlight and eww
+Control Center are used automatically. Build output is gitignored.
+
+## Qt and GTK apps
+
+`./install.sh theme` sets up Dolphin and other Qt apps (qt6ct + a Kvantum theme
+named macglass, built from the installed KvFlat theme plus the palette), KDE
+colors (`kdeglobals`), GTK 3/4 settings and WhiteSur icons and cursors from the
+AUR. Colors come from `palette.toml` like everything else. The installer
+creates every directory it links into.
 
 ## Battery
 
@@ -84,9 +111,12 @@ able to edit it. On battery, blur and shadows get lighter automatically.
 ## Layout
 
     config/hypr/      hyprland.lua, hyprlock.conf, hypridle.conf, scripts/
-    config/eww/       bar, Control Center, calendar, scripts/
-    config/rofi/      Spotlight, Launchpad, scripts/
+    src/              native Spotlight + Control Center (C), Makefile
+    config/macglass/  runtime CSS for the native programs
+    config/eww/       bar, calendar, fallback Control Center, scripts/
+    config/rofi/      Launchpad, fallback Spotlight, scripts/
     config/mako/      notifications (generated)
+    config/theme/     Qt/GTK theme files, kdeglobals, qt6ct colors, kvantum.py
     config/theme/macglass/   palette.toml and generate.py
     system/           autologin, charge limit, sudoers, udev, lid handling
     assets/           default wallpaper
@@ -103,6 +133,9 @@ unconfirmed. `scripts/doctor.sh` catches most of them.
   animation leaf names.
 - Spring speed: animation `speed` with springs is my best reading of the docs.
   If motion feels too slow or too fast, change the multiplier in `spring()`.
+- Layer rules: the native programs need `ignore_alpha` blur rules for namespaces
+  `macglass-spotlight` and `macglass-cc` (already in `hyprland.lua`). If the blur
+  covers the whole screen instead of the card, check those.
 - Bar icons are Nerd Font glyphs. If one shows as a box, swap the character in
   `config/eww/eww.yuck` and `scripts/status.sh`.
 - Mobile data: shows only if ModemManager sees a WWAN modem. Check with `mmcli -L`.

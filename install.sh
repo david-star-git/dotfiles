@@ -177,6 +177,7 @@ tui_checklist() {
 # If src doesn't exist yet it's created as a directory.
 link() {
     local src="$1" dest="$2"
+    mkdir -p "$(dirname "$dest")"
     [ ! -e "$src" ] && { warn "Source $src missing - creating."; mkdir -p "$src"; }
     { [ -L "$dest" ] || [ -d "$dest" ] || [ -f "$dest" ]; } && rm -rf "$dest"
     ln -s "$src" "$dest"
@@ -385,37 +386,69 @@ install_neomutt() {
 # GTK/icon/cursor theme, the shared color palette, and the fonts directory.
 # Runs fc-cache to register new fonts immediately without a logout.
 #
-# Theme: Apple Dark Mode (macOS system colors), green accent (#30D158).
-# Everything under config/theme/gtk-themes, config/theme/icons, and
-# config/theme/WhiteSur-cursors is vendored directly in this repo - built
-# once from vinceliuice/WhiteSur-{gtk,icon,cursor}-theme with -c dark -t
-# green, so no network fetch or build step happens on install.
-#
-# Single source of truth for color values: config/theme/colors/palette.toml.
-# Run `python3 config/theme/colors/generate.py` after editing it to
-# re-theme every app that doesn't support importing it directly.
+# Theme: macglass (graphite + System Green). Colors come from
+# config/theme/macglass/palette.toml; generate.py writes the kdeglobals, qt6ct
+# scheme and GTK css, and kvantum.py builds the Kvantum theme from KvFlat.
+# WhiteSur icons and cursors come from the AUR.
 install_theme() {
     info "Installing theme..."
     pacman_install kvantum qt6ct nwg-look kded
+    yay_install whitesur-icon-theme whitesur-cursor-theme-git
 
-    mkdir -p "$ORIGINAL_HOME/.config"
+    local cfg="$ORIGINAL_HOME/.config"
+    mkdir -p "$cfg" "$ORIGINAL_HOME/.local/share" "$ORIGINAL_HOME/.cache/macglass"
 
-    link "$SCRIPT_DIR/config/theme/Kvantum"        "$ORIGINAL_HOME/.config/Kvantum"
+    info "Generating theme files..."
+    python3 "$SCRIPT_DIR/config/theme/macglass/generate.py" >/dev/null && ok "palette generated"
+
     link "$SCRIPT_DIR/fonts"                       "$ORIGINAL_HOME/.fonts"
-    link "$SCRIPT_DIR/config/theme/WhiteSur-cursors" "$ORIGINAL_HOME/.icons/WhiteSur-cursors"
-    link "$SCRIPT_DIR/config/theme/environment.d"  "$ORIGINAL_HOME/.config/environment.d"
-    link "$SCRIPT_DIR/config/theme/qt6ct"          "$ORIGINAL_HOME/.config/qt6ct"
-    link "$SCRIPT_DIR/config/theme/gtk-3.0"        "$ORIGINAL_HOME/.config/gtk-3.0"
-    link "$SCRIPT_DIR/config/theme/gtk-4.0"        "$ORIGINAL_HOME/.config/gtk-4.0"
-    link "$SCRIPT_DIR/config/theme/gtk-themes"     "$ORIGINAL_HOME/.local/share/themes"
-    link "$SCRIPT_DIR/config/theme/icons"          "$ORIGINAL_HOME/.local/share/icons"
-    link "$SCRIPT_DIR/config/theme/kdeglobals"     "$ORIGINAL_HOME/.config/kdeglobals"
+    link "$SCRIPT_DIR/config/theme/environment.d"  "$cfg/environment.d"
+    link "$SCRIPT_DIR/config/theme/gtk-3.0"        "$cfg/gtk-3.0"
+    link "$SCRIPT_DIR/config/theme/gtk-4.0"        "$cfg/gtk-4.0"
+    link "$SCRIPT_DIR/config/theme/kdeglobals"     "$cfg/kdeglobals"
 
-    mkdir -p "$ORIGINAL_HOME/.config/theme"
-    link "$SCRIPT_DIR/config/theme/colors"         "$ORIGINAL_HOME/.config/theme/colors"
+    # qt6ct: the color scheme is linked from the repo. qt6ct.conf is written here
+    # because it needs absolute paths.
+    mkdir -p "$cfg/qt6ct"
+    link "$SCRIPT_DIR/config/theme/qt6ct/colors"   "$cfg/qt6ct/colors"
+    cat > "$cfg/qt6ct/qt6ct.conf" <<QT6CT
+[Appearance]
+color_scheme_path=$cfg/qt6ct/colors/macglass.conf
+custom_palette=true
+icon_theme=WhiteSur-dark
+standard_dialogs=default
+style=kvantum
+
+[Fonts]
+fixed="MonoLisa,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+general="Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+
+[Interface]
+activate_item_on_single_click=1
+buttonbox_layout=0
+cursor_flash_time=1000
+dialog_buttons_have_icons=1
+double_click_interval=400
+gui_effects=@Invalid()
+keyboard_scheme=2
+menus_have_icons=true
+show_shortcuts_in_context_menus=true
+stylesheets=@Invalid()
+toolbutton_style=4
+underline_shortcut=1
+wheel_scroll_lines=3
+QT6CT
+    ok "qt6ct configured"
+
+    # Kvantum: macglass is built from the installed KvFlat theme plus the palette.
+    if python3 "$SCRIPT_DIR/config/theme/macglass/kvantum.py" "$cfg/Kvantum"; then
+        ok "Kvantum theme macglass installed"
+    else
+        warn "Kvantum theme not built. Qt apps keep the default style."
+    fi
 
     info "Refreshing font cache..."
-    fc-cache -f "$ORIGINAL_HOME/.fonts"
+    fc-cache -f "$ORIGINAL_HOME/.fonts" 2>/dev/null
     ok "theme done"
 }
 
@@ -623,7 +656,7 @@ install_native() {
     if make -C "$SCRIPT_DIR/src" PREFIX="$ORIGINAL_HOME/.local" install; then
         ok "Installed macglass-spotlight and macglass-control-panel to ~/.local/bin"
         # Restart the resident copies so a rebuild takes effect now.
-        if pgrep -x macglass-spotlight >/dev/null || pgrep -x macglass-control-panel >/dev/null; then
+        if pgrep -f "/macglass-spotlight" >/dev/null || pgrep -f "/macglass-control-panel" >/dev/null; then
             "$ORIGINAL_HOME/.local/bin/macglass-spotlight" quit >/dev/null 2>&1
             "$ORIGINAL_HOME/.local/bin/macglass-control-panel" quit >/dev/null 2>&1
             ok "Old panels stopped; they restart on the next key press"

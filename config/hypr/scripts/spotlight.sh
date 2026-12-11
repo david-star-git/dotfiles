@@ -8,7 +8,8 @@
 # toggles it. The rofi version below is the fallback when it is not built.
 native="$HOME/.local/bin/macglass-spotlight"
 if [ -x "$native" ]; then
-    exec "$native" "${1:-toggle}"
+    mkdir -p "$HOME/.cache/macglass"
+    exec "$native" "${1:-toggle}" 2>>"$HOME/.cache/macglass/spotlight.log"
 fi
 
 pkill -x rofi && exit 0

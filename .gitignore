@@ -1,32 +1,36 @@
-# Build and cache output that should never be committed.
-# Merge with your existing .gitignore (keep any lines you already have).
+# --- build output (src/ is compiled by install.sh) ---
+src/build/
+*.o
+*.a
+*.so
+*.out
+compile_commands.json
+.cache/
+core
+vgcore.*
 
-# neovim: packer writes this into the config dir, which is the repo via the symlink
-config/nvim/plugin/packer_compiled.lua
-config/nvim/spell/*.spl
-config/nvim/.luarc.json
+# --- neovim / packer ---
+packer_compiled.lua
+*.spl
+.luarc.json
 
-config/tmux/plugins/*
-config/nvim/site/
-
-# zsh: compiled scripts and completion cache
+# --- zsh ---
 *.zwc
 .zcompdump*
 .zsh_history
 
-# python
+# --- python ---
 __pycache__/
 *.pyc
 
-# editors and OS
+# --- editors, logs, backups ---
+.vscode/
+.idea/
 *.swp
-*.swo
 *~
 .DS_Store
-
-# logs and installer backups
 *.log
 *.bak
 
-# machine-specific, created by install.sh
+# --- local overrides ---
 config/neomutt/local.muttrc

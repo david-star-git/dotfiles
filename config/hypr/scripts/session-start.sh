@@ -49,7 +49,8 @@ pgrep -f "power-mode.sh --watch" >/dev/null || "$HOME/.config/hypr/scripts/power
 eww daemon >>"$log" 2>&1
 eww open bar >>"$log" 2>&1
 
+mkdir -p "$HOME/.cache/macglass"
 # Native Spotlight and Control Panel stay resident (hidden) so they open instantly.
 for bin in macglass-spotlight macglass-control-panel; do
-    [ -x "$HOME/.local/bin/$bin" ] && "$HOME/.local/bin/$bin" preload >>"$log" 2>&1 &
+    [ -x "$HOME/.local/bin/$bin" ] && "$HOME/.local/bin/$bin" preload >>"$HOME/.cache/macglass/${bin#macglass-}.log" 2>&1 &
 done

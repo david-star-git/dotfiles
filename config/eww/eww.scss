@@ -9,16 +9,9 @@
 }
 
 // Hyprland draws the blur and rounding (layer rules). eww only paints tint.
-window,
-.closer {
-  background: transparent;
-}
+window, .closer { background: transparent; }
 
-.icon,
-.tile-icon,
-.slider-icon,
-.np-btn,
-.chev {
+.icon, .tile-icon, .slider-icon, .np-btn, .chev {
   font-family: "Symbols Nerd Font Mono", "Symbols Nerd Font", monospace;
 }
 
@@ -29,110 +22,51 @@ window,
   padding: 0 14px;
   min-height: 34px;
 
-  .win-title {
-    color: $secondary;
-    font-weight: 500;
-  }
+  .win-title { color: $secondary; font-weight: 500; }
+  .clock     { font-weight: 600; letter-spacing: 0.2px; }
+  .clock-btn { padding: 0 12px; border-radius: 8px; transition: background 200ms; }
+  .clock-btn:hover { background: $tile-bg; }
 
-  .clock {
-    font-weight: 600;
-    letter-spacing: 0.2px;
-  }
-
-  .clock-btn {
-    padding: 0 12px;
-    border-radius: 8px;
-    transition: background 200ms;
-  }
-
-  .clock-btn:hover {
-    background: $tile-bg;
-  }
-
-  .workspaces {
-    padding: 0 2px;
-  }
-
+  .workspaces { padding: 0 2px; }
   .ws {
-    min-width: 6px;
-    min-height: 6px;
+    min-width: 6px; min-height: 6px;
     border-radius: 99px;
     background: rgba(255, 255, 255, 0.18);
     transition: all 280ms cubic-bezier(0.25, 0.1, 0.25, 1);
   }
-
-  .ws.occupied {
-    background: $secondary;
-  }
-
-  .ws.active {
-    background: $green;
-    min-width: 20px;
-  }
+  .ws.occupied { background: $secondary; }
+  .ws.active   { background: $green; min-width: 20px; }
 
   .mod {
-    padding: 0 8px;
-    border-radius: 8px;
+    padding: 0 8px; border-radius: 8px;
     transition: background 200ms;
   }
-
-  .mod:hover {
-    background: $tile-bg;
-  }
-
-  .mod .icon {
-    font-size: 15px;
-  }
-
-  .mod .icon.off,
-  .txt.dim {
-    color: $dim;
-  }
-
-  .mod .txt {
-    font-size: 12px;
-    font-weight: 500;
-  }
-
+  .mod:hover { background: $tile-bg; }
+  .mod .icon { font-size: 15px; }
+  .mod .icon.off, .txt.dim { color: $dim; }
+  .mod .txt { font-size: 12px; font-weight: 500; }
   // Drawn battery (matches the prototype SVG: 22x13 shell, proportional fill, nub)
   .batt-shell {
-    min-width: 20px;
-    min-height: 11px;
+    min-width: 20px; min-height: 11px;
     border: 1px solid rgba(255, 255, 255, 0.6);
     border-radius: 4px;
   }
-
   .batt-fill {
-    margin: 2px;
-    min-height: 9px;
+    margin: 2px; min-height: 9px;
     border-radius: 2px;
     background-color: $fg;
     transition: min-width 400ms cubic-bezier(0.25, 0.1, 0.25, 1);
   }
-
   .batt-nub {
-    min-width: 2px;
-    min-height: 4px;
+    min-width: 2px; min-height: 4px;
     margin-left: 1px;
     border-radius: 0 2px 2px 0;
     background-color: rgba(255, 255, 255, 0.6);
   }
-
-  .battery.charging .batt-fill {
-    background-color: $green;
-  }
-
-  .battery.low .batt-fill {
-    background-color: $red;
-  }
-
-  .battery.low .txt {
-    color: $red;
-  }
-
-  .cc-btn.active {
-    background: $tile-hover;
-  }
+  .battery.charging .batt-fill { background-color: $green; }
+  .battery.low .batt-fill { background-color: $red; }
+  .battery.low .txt { color: $red; }
+  .cc-btn.active { background: $tile-hover; }
 }
 
 // ----------------------------------------------------------------- popovers
@@ -142,50 +76,19 @@ window,
   border-radius: $popover-radius;
   padding: 14px;
 }
-
-.calendar {
-  padding: 10px;
-}
-
+.calendar { padding: 10px; }
 .cal {
   padding: 6px;
   color: $fg;
-
-  &:selected {
-    background: $green;
-    color: $on-green;
-    border-radius: 8px;
-  }
-
-  &.header {
-    font-weight: 600;
-    padding-bottom: 6px;
-  }
-
-  &.button {
-    padding: 2px 8px;
-    border-radius: 6px;
-    color: $secondary;
-  }
-
-  &.button:hover {
-    background: $tile-hover;
-  }
-
-  &.highlight {
-    color: $secondary;
-    font-weight: 600;
-  }
-
-  &:indeterminate {
-    color: $dim;
-  }
+  &:selected { background: $green; color: $on-green; border-radius: 8px; }
+  &.header { font-weight: 600; padding-bottom: 6px; }
+  &.button { padding: 2px 8px; border-radius: 6px; color: $secondary; }
+  &.button:hover { background: $tile-hover; }
+  &.highlight { color: $secondary; font-weight: 600; }
+  &:indeterminate { color: $dim; }
 }
 
-.dim {
-  color: $dim;
-  font-size: 12px;
-}
+.dim { color: $dim; font-size: 12px; }
 
 // Tiles
 .tile {
@@ -195,211 +98,64 @@ window,
   padding: 10px 12px;
   min-height: 40px;
   transition: background 200ms;
-
-  .tile-icon {
-    font-size: 18px;
-    color: $secondary;
-    min-width: 22px;
-  }
-
-  .tile-title {
-    font-weight: 600;
-  }
-
-  .tile-sub {
-    font-size: 11px;
-    color: $dim;
-  }
+  .tile-icon { font-size: 18px; color: $secondary; min-width: 22px; }
+  .tile-title { font-weight: 600; }
+  .tile-sub { font-size: 11px; color: $dim; }
 }
-
-.tile:hover {
-  background: $tile-hover;
-}
-
+.tile:hover { background: $tile-hover; }
 .tile.on {
   background: $green;
-
-  .tile-icon,
-  .tile-title {
-    color: $on-green;
-  }
-
-  .tile-sub {
-    color: rgba(16, 38, 15, 0.72);
-  }
+  .tile-icon, .tile-title { color: $on-green; }
+  .tile-sub { color: rgba(16, 38, 15, 0.72); }
 }
 
 // Cards and sliders
-.card {
-  background: $tile-bg;
-  border-radius: 16px;
-  padding: 10px 12px 12px;
-}
-
-.card-title {
-  font-weight: 600;
-}
-
-.slider-row {
-  min-height: 30px;
-}
-
-.slider-icon {
-  font-size: 16px;
-  color: $secondary;
-  min-width: 20px;
-}
-
+.card { background: $tile-bg; border-radius: 16px; padding: 10px 12px 12px; }
+.card-title { font-weight: 600; }
+.slider-row { min-height: 30px; }
+.slider-icon { font-size: 16px; color: $secondary; min-width: 20px; }
 .slider {
-  trough {
-    min-height: 22px;
-    border-radius: 99px;
-    background: rgba(255, 255, 255, 0.12);
-  }
-
-  highlight {
-    background: $fg;
-    border-radius: 99px;
-  }
-
-  slider {
-    min-width: 0;
-    min-height: 0;
-    background: transparent;
-  }
+  trough { min-height: 22px; border-radius: 99px; background: rgba(255, 255, 255, 0.12); }
+  highlight { background: $fg; border-radius: 99px; }
+  slider { min-width: 0; min-height: 0; background: transparent; }
 }
-
-.slider.thin trough {
-  min-height: 8px;
-}
-
-.slider.thin highlight {
-  background: $secondary;
-}
-
-.chev {
-  color: $dim;
-  font-size: 14px;
-  transition: all 250ms;
-}
-
-.mixer {
-  padding-top: 6px;
-}
-
-.mixer-name {
-  color: $secondary;
-  font-size: 12px;
-  padding-top: 4px;
-}
+.slider.thin trough { min-height: 8px; }
+.slider.thin highlight { background: $secondary; }
+.chev { color: $dim; font-size: 14px; transition: all 250ms; }
+.mixer { padding-top: 6px; }
+.mixer-name { color: $secondary; font-size: 12px; padding-top: 4px; }
 
 // Now playing
 .now-playing .art {
-  min-width: 44px;
-  min-height: 44px;
-  border-radius: 10px;
-  background-color: $graphite;
-  background-size: cover;
-  background-position: center;
+  min-width: 44px; min-height: 44px; border-radius: 10px;
+  background-color: $graphite; background-size: cover; background-position: center;
 }
-
-.np-title {
-  font-weight: 600;
-}
-
-.np-artist {
-  color: $dim;
-  font-size: 12px;
-}
-
-.np-btn {
-  font-size: 18px;
-  padding: 4px 6px;
-  border-radius: 8px;
-}
-
-.np-btn.big {
-  font-size: 24px;
-}
-
-.np-btn:hover {
-  background: $tile-hover;
-}
+.np-title { font-weight: 600; }
+.np-artist { color: $dim; font-size: 12px; }
+.np-btn { font-size: 18px; padding: 4px 6px; border-radius: 8px; }
+.np-btn.big { font-size: 24px; }
+.np-btn:hover { background: $tile-hover; }
 
 // Power
 .segments {
-  background: rgba(255, 255, 255, 0.07);
-  border-radius: 10px;
-  padding: 2px;
-
-  .seg {
-    padding: 5px 0;
-    border-radius: 8px;
-    color: $secondary;
-    font-size: 12px;
-    font-weight: 500;
-    transition: all 220ms;
-  }
-
-  .seg:hover {
-    color: $fg;
-  }
-
-  .seg.on {
-    background: rgba(255, 255, 255, 0.18);
-    color: $fg;
-  }
+  background: rgba(255, 255, 255, 0.07); border-radius: 10px; padding: 2px;
+  .seg { padding: 5px 0; border-radius: 8px; color: $secondary; font-size: 12px; font-weight: 500; transition: all 220ms; }
+  .seg:hover { color: $fg; }
+  .seg.on { background: rgba(255, 255, 255, 0.18); color: $fg; }
 }
-
-.bat-row {
-  padding: 0 2px;
-}
-
-.limit-row {
-  padding: 4px 2px 0;
-}
-
-.limit-title {
-  font-weight: 500;
-}
-
+.bat-row { padding: 0 2px; }
+.limit-row { padding: 4px 2px 0; }
+.limit-title { font-weight: 500; }
 .switch {
-  min-width: 40px;
-  min-height: 24px;
-  border-radius: 99px;
-  background: rgba(255, 255, 255, 0.16);
-  transition: background 250ms;
-
+  min-width: 40px; min-height: 24px; border-radius: 99px;
+  background: rgba(255, 255, 255, 0.16); transition: background 250ms;
   .knob {
-    min-width: 20px;
-    min-height: 20px;
-    margin: 2px;
-    border-radius: 99px;
-    background: $fg;
-    transition: margin 250ms cubic-bezier(0.25, 0.1, 0.25, 1);
+    min-width: 20px; min-height: 20px; margin: 2px; border-radius: 99px;
+    background: $fg; transition: margin 250ms cubic-bezier(0.25, 0.1, 0.25, 1);
   }
 }
+.switch.on { background: $green; .knob { margin-left: 18px; margin-right: 2px; } }
 
-.switch.on {
-  background: $green;
-
-  .knob {
-    margin-left: 18px;
-    margin-right: 2px;
-  }
-}
-
-.tile-chev {
-  font-family: "Symbols Nerd Font Mono", monospace;
-  color: $dim;
-  padding: 0 2px 0 8px;
-  font-size: 14px;
-}
-
-.tile.on .tile-chev {
-  color: rgba(16, 38, 15, 0.6);
-}
-
-.tile-chev:hover {
-  color: $fg;
-}
+.tile-chev { font-family: "Symbols Nerd Font Mono", monospace; color: $dim; padding: 0 2px 0 8px; font-size: 14px; }
+.tile.on .tile-chev { color: rgba(16, 38, 15, 0.6); }
+.tile-chev:hover { color: $fg; }

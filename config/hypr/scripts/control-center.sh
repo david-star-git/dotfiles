@@ -8,7 +8,8 @@ native="$HOME/.local/bin/macglass-control-panel"
 if [ -x "$native" ]; then
     # Only one popover at a time.
     eww close calendar closer >/dev/null 2>&1
-    exec "$native" "${1:-toggle}"
+    mkdir -p "$HOME/.cache/macglass"
+    exec "$native" "${1:-toggle}" 2>>"$HOME/.cache/macglass/control-panel.log"
 fi
 
 exec "$HOME/.config/eww/scripts/popover.sh" toggle control-center

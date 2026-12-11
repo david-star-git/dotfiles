@@ -1,0 +1,133 @@
+/* macglass Control Panel. Colors come from palette.css (generated). */
+* { font-family: "SF Pro Text", "Inter", sans-serif; font-size: 13px; color: @mg_fg; }
+
+window.mg-root { background: transparent; }
+
+.glyph { font-family: "Symbols Nerd Font Mono", "Symbols Nerd Font", monospace; }
+.dim { color: @mg_secondary; font-size: 12px; }
+
+.cc {
+    background: @mg_popover;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 22px;
+    padding: 14px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 24px 70px rgba(0, 0, 0, 0.35);
+}
+.cc scrolledwindow, .cc scrolledwindow > viewport { background: transparent; }
+.cc scrollbar { opacity: 0; }
+.cc .page { padding: 0; }
+
+/* tiles */
+.tile {
+    padding: 10px 12px; min-height: 38px; border-radius: 16px;
+    background: @mg_tile;
+    transition: background 160ms ease;
+}
+.tile:hover { background: @mg_tile_hover; }
+.tile-title { font-weight: 600; font-size: 13px; }
+.tile-sub { color: @mg_secondary; font-size: 12px; }
+.ib {
+    min-width: 34px; min-height: 34px; border-radius: 17px;
+    background: rgba(255, 255, 255, 0.14);
+    transition: background 160ms ease;
+}
+.ib-glyph { font-size: 17px; }
+.tile.on .ib { background: @mg_green; }
+.tile.on .ib-glyph { color: @mg_on_green; }
+.tile-chev { color: @mg_dim; font-size: 14px; padding: 6px 2px 6px 8px; }
+.tile-chev:hover { color: @mg_fg; }
+
+/* cards */
+.card { padding: 12px 14px; border-radius: 16px; background: @mg_tile; }
+.lbl { font-size: 12px; font-weight: 600; color: @mg_secondary; }
+.chev { color: @mg_dim; font-size: 14px; padding: 0 2px; transition: color 160ms ease; }
+.chev:hover { color: @mg_fg; }
+
+/* sliders */
+scale { padding: 0; margin: 0; min-height: 30px; }
+scale, scale * { outline: none; outline-width: 0; }
+scale trough, scale highlight { border: none; box-shadow: none; margin: 0; padding: 0; min-width: 0; }
+scale.slider-thin { min-height: 14px; }
+scale.slider-pill trough { min-height: 30px; border-radius: 15px; background: rgba(255, 255, 255, 0.12); }
+scale.slider-pill highlight { min-height: 30px; border-radius: 15px; background: rgba(255, 255, 255, 0.92); }
+scale.slider-pill slider { min-width: 2px; min-height: 2px; margin: 0; padding: 0; background: transparent; border: none; box-shadow: none; outline: none; }
+.slider-icon { color: #2a2a2d; font-size: 15px; margin-left: 9px; }
+
+scale.slider-thin trough { min-height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.18); }
+scale.slider-thin highlight { min-height: 4px; border-radius: 2px; background: @mg_fg; }
+scale.slider-thin slider { min-width: 2px; min-height: 2px; margin: 0; padding: 0; background: transparent; border: none; box-shadow: none; outline: none; }
+.mixer { padding-top: 6px; }
+.mixer-name { font-size: 12px; }
+
+/* now playing */
+.np .art { border-radius: 10px; background: linear-gradient(135deg, @mg_orange, @mg_pink); }
+.np-title { font-size: 14px; font-weight: 600; }
+.np-artist { font-size: 12px; color: @mg_secondary; }
+.np-btn { font-size: 20px; color: @mg_fg; padding: 4px; }
+.np-btn.big { font-size: 26px; }
+.np-btn:hover { color: @mg_green; }
+
+/* power */
+.seg { background: rgba(255, 255, 255, 0.10); border-radius: 10px; padding: 2px; }
+.seg-item { padding: 5px 0; border-radius: 8px; font-size: 12px; font-weight: 500; color: @mg_secondary; transition: background 160ms ease; }
+.seg-item.on { background: rgba(255, 255, 255, 0.22); color: @mg_fg; }
+.bat-row { margin-top: 2px; }
+.bat-name { font-size: 12px; }
+progressbar trough { min-height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.18); }
+progressbar progress { min-height: 4px; border-radius: 2px; background: @mg_green; }
+progressbar.low progress { background: @mg_red; }
+.limit-title { font-size: 13px; font-weight: 500; }
+.limit-row { margin-top: 4px; }
+
+switch { min-width: 46px; min-height: 26px; border-radius: 13px; background: rgba(255, 255, 255, 0.2); border: none; box-shadow: none; outline: none; transition: background 160ms ease; }
+switch:checked { background: @mg_green; }
+switch slider { min-width: 22px; min-height: 22px; margin: 2px; border-radius: 11px; background: #ffffff; border: none; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
+switch:disabled { opacity: 0.4; }
+
+/* sub pages */
+.page-head { margin-bottom: 4px; }
+.back { padding: 4px 6px 4px 0; border-radius: 8px; }
+.back-glyph { font-size: 18px; color: @mg_green; }
+.page-title { font-size: 17px; font-weight: 600; }
+.head-action { font-size: 16px; color: @mg_secondary; padding: 4px 6px; }
+.head-action:hover { color: @mg_fg; }
+
+.pill-btn {
+    padding: 5px 14px; border-radius: 99px; font-size: 12px; font-weight: 600;
+    background: @mg_green; color: @mg_on_green;
+}
+.pill-btn:hover { background: #4bdc72; }
+.off-note { padding: 10px 12px; border-radius: 12px; background: @mg_tile; }
+.none { color: @mg_dim; padding: 14px 4px; }
+
+.net { border-radius: 12px; }
+.net-head { padding: 0 10px; min-height: 40px; border-radius: 12px; transition: background 140ms ease; }
+.net-head:hover { background: @mg_tile; }
+.net-glyph { font-size: 16px; color: @mg_secondary; }
+.net.active .net-glyph, .net-check { color: @mg_green; }
+.net.active .net-head label { font-weight: 600; }
+.net-lock { font-size: 12px; color: @mg_dim; }
+.net-forget { font-size: 13px; color: @mg_dim; padding: 4px; }
+.net-forget:hover { color: @mg_red; }
+.net-state { font-size: 12px; color: @mg_secondary; }
+.net.active .net-state { color: @mg_green; }
+.net-prompt { padding: 4px 10px 8px 10px; }
+.net-other .net-glyph { color: @mg_dim; }
+
+entry, passwordentry, passwordentry text, passwordentry entry {
+    min-height: 30px; border-radius: 10px; background: rgba(255, 255, 255, 0.10);
+    border: 1px solid rgba(255, 255, 255, 0.10); box-shadow: none; outline: none; padding: 0 10px;
+}
+entry:focus-within, passwordentry:focus-within { border-color: @mg_green; }
+entry placeholder, passwordentry placeholder, text placeholder { color: @mg_dim; }
+passwordentry { padding: 0; }
+passwordentry text { border: none; background: transparent; }
+
+.page-status { font-size: 12px; color: @mg_secondary; padding: 6px 4px 0 4px; }
+.page-status.error { color: @mg_red; }
+
+.mobile-info { padding: 4px 4px 2px 4px; }
+.mobile-carrier { font-size: 20px; font-weight: 600; }
+.setting-row { padding: 10px 12px; border-radius: 12px; background: @mg_tile; }
+.setting-block { padding: 10px 12px; border-radius: 12px; background: @mg_tile; }
+.block-title { font-size: 12px; font-weight: 600; color: @mg_secondary; }

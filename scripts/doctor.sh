@@ -59,13 +59,18 @@ for b in macglass-spotlight macglass-control-panel; do
 done
 pkg-config --exists gtk4-layer-shell-0 2>/dev/null && pass "gtk4-layer-shell present" || warn "gtk4-layer-shell not found (needed to rebuild)"
 [ -f "$cfg/macglass/palette.css" ] && pass "palette.css present" || fail "palette.css missing (run theme/generate.py)"
+for f in spotlight.css control-panel.css; do
+    [ -f "$cfg/macglass/$f" ] && pass "$f present" || fail "$f missing (the panels render unstyled without it)"
+done
 
 section "Qt and GTK theme (Dolphin and friends)"
 need_cmd kvantummanager "package kvantum, needed for the Qt style" fail
-[ -e "$cfg/Kvantum/kvantum.kvconfig" ] && pass "Kvantum config linked" || fail "Kvantum config missing (run install.sh theme)"
-[ -e "$cfg/qt6ct/qt6ct.conf" ] && pass "qt6ct config linked" || fail "qt6ct config missing (run install.sh theme)"
+[ -e "$cfg/Kvantum/macglass/macglass.kvconfig" ] && [ -e "$cfg/Kvantum/macglass/macglass.svg" ] && pass "Kvantum theme macglass built" || fail "Kvantum theme missing (run install.sh theme)"
+[ -e "$cfg/qt6ct/qt6ct.conf" ] && [ -e "$cfg/qt6ct/colors/macglass.conf" ] && pass "qt6ct configured" || fail "qt6ct config missing (run install.sh theme)"
 [ -e "$cfg/kdeglobals" ] && pass "kdeglobals linked" || warn "kdeglobals missing (run install.sh theme)"
-[ -d "$HOME/.local/share/icons/WhiteSur-green-dark" ] && pass "WhiteSur green icons present" || warn "WhiteSur icons missing (run install.sh theme)"
+[ -e "$cfg/gtk-4.0/settings.ini" ] && pass "GTK settings linked" || warn "GTK settings missing (run install.sh theme)"
+{ [ -d /usr/share/icons/WhiteSur-dark ] || [ -d "$HOME/.local/share/icons/WhiteSur-dark" ]; } && pass "WhiteSur icons present" || warn "WhiteSur icons missing (run install.sh theme)"
+{ [ -d /usr/share/icons/WhiteSur-cursors ] || [ -d "$HOME/.icons/WhiteSur-cursors" ]; } && pass "WhiteSur cursors present" || warn "WhiteSur cursors missing (run install.sh theme)"
 
 section "Palette"
 if python3 "$repo/config/theme/macglass/generate.py" --check >/dev/null 2>&1; then
@@ -163,7 +168,7 @@ if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
     eww ping >/dev/null 2>&1 && pass "eww daemon responds" || fail "eww daemon not running (see $HOME/.cache/hypr/session.log)"
     eww active-windows 2>/dev/null | grep -q '^bar' && pass "bar is open" || fail "bar not open"
     for b in macglass-spotlight macglass-control-panel; do
-        pgrep -x "$b" >/dev/null && pass "$b resident" || warn "$b not resident (starts on first key press)"
+        pgrep -f "/$b" >/dev/null && pass "$b resident" || warn "$b not resident (starts on first key press)"
     done
 else
     warn "not inside a Hyprland session, skipped"
