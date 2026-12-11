@@ -69,8 +69,8 @@ need_cmd kvantummanager "package kvantum, needed for the Qt style" fail
 [ -e "$cfg/qt6ct/qt6ct.conf" ] && [ -e "$cfg/qt6ct/colors/macglass.conf" ] && pass "qt6ct configured" || fail "qt6ct config missing (run install.sh theme)"
 [ -e "$cfg/kdeglobals" ] && pass "kdeglobals linked" || warn "kdeglobals missing (run install.sh theme)"
 [ -e "$cfg/gtk-4.0/settings.ini" ] && pass "GTK settings linked" || warn "GTK settings missing (run install.sh theme)"
-{ [ -d /usr/share/icons/WhiteSur-dark ] || [ -d "$HOME/.local/share/icons/WhiteSur-dark" ]; } && pass "WhiteSur icons present" || warn "WhiteSur icons missing (run install.sh theme)"
-{ [ -d /usr/share/icons/WhiteSur-cursors ] || [ -d "$HOME/.icons/WhiteSur-cursors" ]; } && pass "WhiteSur cursors present" || warn "WhiteSur cursors missing (run install.sh theme)"
+ls -d /usr/share/icons/WhiteSur*dark* "$HOME"/.local/share/icons/WhiteSur*dark* >/dev/null 2>&1 && pass "WhiteSur icons present" || warn "WhiteSur icons missing (run install.sh theme)"
+ls -d /usr/share/icons/WhiteSur*cursor* "$HOME"/.icons/WhiteSur*cursor* "$HOME"/.local/share/icons/WhiteSur*cursor* >/dev/null 2>&1 && pass "WhiteSur cursors present" || warn "WhiteSur cursors missing (run install.sh theme)"
 
 section "Palette"
 if python3 "$repo/config/theme/macglass/generate.py" --check >/dev/null 2>&1; then
@@ -168,7 +168,18 @@ if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
     eww ping >/dev/null 2>&1 && pass "eww daemon responds" || fail "eww daemon not running (see $HOME/.cache/hypr/session.log)"
     eww active-windows 2>/dev/null | grep -q '^bar' && pass "bar is open" || fail "bar not open"
     for b in macglass-spotlight macglass-control-panel; do
-        pgrep -f "/$b" >/dev/null && pass "$b resident" || warn "$b not resident (starts on first key press)"
+        pid=$(pgrep -f "/$b" | head -n1)
+        if [ -z "$pid" ]; then
+            warn "$b not resident (starts on first key press)"
+        else
+            started=$(date -d "$(ps -o lstart= -p "$pid")" +%s 2>/dev/null || echo 0)
+            built=$(stat -c %Y "$HOME/.local/bin/$b" 2>/dev/null || echo 0)
+            if [ "$started" -lt "$built" ]; then
+                fail "$b is running an OLD build (run: $b quit, then press its key)"
+            else
+                pass "$b resident"
+            fi
+        fi
     done
 else
     warn "not inside a Hyprland session, skipped"

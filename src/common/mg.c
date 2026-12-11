@@ -237,6 +237,8 @@ void mg_style_init(const char *stylesheet)
             gdk_display_get_default(), GTK_STYLE_PROVIDER(provider),
             GTK_STYLE_PROVIDER_PRIORITY_USER);
         g_object_unref(provider);
+        g_printerr("macglass: style %s loaded (%u bytes, build %s)\n", stylesheet,
+                   (unsigned)all->len, __DATE__ " " __TIME__);
         g_string_free(all, TRUE);
     }
     g_free(pal);

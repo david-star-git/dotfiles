@@ -14,6 +14,9 @@ packer_compiled.lua
 *.spl
 .luarc.json
 
+# --- tmux ---
+config/tmux/plugins/*
+
 # --- zsh ---
 *.zwc
 .zcompdump*

@@ -491,6 +491,8 @@ def main():
         if old != new:
             stale.append(rel)
             if not check:
+                if path.parent.is_symlink() or (path.parent.exists() and not path.parent.is_dir()):
+                    path.parent.unlink()  # stale link from an older install
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(new)
                 print(f"wrote   {rel}")

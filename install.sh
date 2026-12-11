@@ -178,6 +178,13 @@ tui_checklist() {
 link() {
     local src="$1" dest="$2"
     mkdir -p "$(dirname "$dest")"
+    # An older install linked whole folders (for example ~/.config/qt6ct into the
+    # repo). Linking a file inside such a folder would point it at itself.
+    if [ -e "$src" ] && [ ! -L "$dest" ] && [ -e "$dest" ] \
+        && [ "$(readlink -f "$src")" = "$(readlink -f "$dest")" ]; then
+        warn "$dest already resolves to $src - skipped."
+        return
+    fi
     [ ! -e "$src" ] && { warn "Source $src missing - creating."; mkdir -p "$src"; }
     { [ -L "$dest" ] || [ -d "$dest" ] || [ -f "$dest" ]; } && rm -rf "$dest"
     ln -s "$src" "$dest"
@@ -393,10 +400,20 @@ install_neomutt() {
 install_theme() {
     info "Installing theme..."
     pacman_install kvantum qt6ct nwg-look kded
-    yay_install whitesur-icon-theme whitesur-cursor-theme-git
+    yay_install whitesur-icon-theme whitesur-cursor-theme-git \
+        || warn "WhiteSur icons or cursors failed to install (AUR). Retry: yay -S whitesur-icon-theme whitesur-cursor-theme-git"
 
     local cfg="$ORIGINAL_HOME/.config"
     mkdir -p "$cfg" "$ORIGINAL_HOME/.local/share" "$ORIGINAL_HOME/.cache/macglass"
+
+    # Clean up what the older installer left behind: whole-folder links into the
+    # repo, and a self-referencing qt6ct/colors link.
+    local legacy
+    for legacy in "$cfg/qt6ct" "$cfg/Kvantum"; do
+        [ -L "$legacy" ] && rm -f "$legacy"
+    done
+    [ -L "$SCRIPT_DIR/config/theme/qt6ct/colors" ] && rm -f "$SCRIPT_DIR/config/theme/qt6ct/colors"
+    mkdir -p "$SCRIPT_DIR/config/theme/qt6ct/colors"
 
     info "Generating theme files..."
     python3 "$SCRIPT_DIR/config/theme/macglass/generate.py" >/dev/null && ok "palette generated"
@@ -656,11 +673,12 @@ install_native() {
     if make -C "$SCRIPT_DIR/src" PREFIX="$ORIGINAL_HOME/.local" install; then
         ok "Installed macglass-spotlight and macglass-control-panel to ~/.local/bin"
         # Restart the resident copies so a rebuild takes effect now.
-        if pgrep -f "/macglass-spotlight" >/dev/null || pgrep -f "/macglass-control-panel" >/dev/null; then
-            "$ORIGINAL_HOME/.local/bin/macglass-spotlight" quit >/dev/null 2>&1
-            "$ORIGINAL_HOME/.local/bin/macglass-control-panel" quit >/dev/null 2>&1
-            ok "Old panels stopped; they restart on the next key press"
-        fi
+        local b
+        for b in macglass-spotlight macglass-control-panel; do
+            "$ORIGINAL_HOME/.local/bin/$b" quit >/dev/null 2>&1
+            pkill -f "/$b" 2>/dev/null
+        done
+        ok "Old panels stopped; run Super+D / Super+. or relogin to start the new build"
     else
         warn "Build failed. The rofi Spotlight and eww Control Center keep working as fallback."
     fi
