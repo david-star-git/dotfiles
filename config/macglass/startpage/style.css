@@ -2,8 +2,8 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
-  --glass: rgba(38, 38, 41, 0.52);
-  --glass-strong: rgba(38, 38, 41, 0.72);
+  --glass: rgba(32, 32, 35, 0.66);
+  --glass-strong: rgba(32, 32, 35, 0.8);
   --hair: rgba(255, 255, 255, 0.12);
   --tile: rgba(255, 255, 255, 0.07);
   --tile-hover: rgba(255, 255, 255, 0.14);
@@ -22,8 +22,8 @@ body {
 .bg {
   position: fixed; inset: 0; z-index: -1;
   background:
-    radial-gradient(70% 55% at 50% 30%, rgba(12, 12, 14, 0.42), transparent 72%),
-    linear-gradient(rgba(21, 21, 23, 0.14), rgba(21, 21, 23, 0.32)),
+    radial-gradient(60% 45% at 50% 24%, rgba(12, 12, 14, 0.20), transparent 70%),
+    linear-gradient(rgba(21, 21, 23, 0.04), rgba(21, 21, 23, 0.14)),
     url("bg.jpg") center / cover no-repeat,
     radial-gradient(120% 80% at 50% 110%, color-mix(in srgb, var(--mg-accent) 26%, transparent), transparent 60%),
     var(--mg-bg);
