@@ -41,8 +41,8 @@ window.mg-root { background: rgba(0, 0, 0, 0.28); }
 .sp .ai-glyph { font-size: 16px; }
 .sp .app-icon { -gtk-icon-size: 28px; }
 
-.sp .it.sel { background: @mg_green; }
-.sp .it.sel label, .sp .it.sel .hint, .sp .it.sel .ai-glyph { color: @mg_on_green; }
+.sp .it.sel { background: @mg_accent; }
+.sp .it.sel label, .sp .it.sel .hint, .sp .it.sel .ai-glyph { color: @mg_on_accent; }
 .sp .it.sel label { font-weight: 500; }
 .sp .it.sel .ai { background: rgba(16, 38, 15, 0.18); }
 

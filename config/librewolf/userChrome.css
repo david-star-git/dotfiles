@@ -14,7 +14,7 @@
   --arrowpanel-background: var(--mg-glass) !important;
   --arrowpanel-color: var(--mg-fg) !important;
   --arrowpanel-border-color: var(--mg-line) !important;
-  --focus-outline-color: var(--mg-green) !important;
+  --focus-outline-color: var(--mg-accent) !important;
   --toolbarbutton-border-radius: 8px !important;
   --tab-border-radius: 10px !important;
 }
@@ -23,5 +23,5 @@
 .tab-background { border-radius: 10px !important; margin-block: 3px !important; }
 .tab-background[selected] { background: var(--mg-graphite) !important; box-shadow: none !important; }
 #urlbar-background { border-radius: 10px !important; border: 1px solid var(--mg-line) !important; }
-#urlbar[focused] > #urlbar-background { border-color: var(--mg-green) !important; }
+#urlbar[focused] > #urlbar-background { border-color: var(--mg-accent) !important; }
 #PersonalToolbar { background: var(--mg-bg) !important; }

@@ -1,7 +1,7 @@
 # macglass
 
-A Hyprland setup for the ThinkPad T480. Graphite surfaces, one green accent,
-glass panels, Apple-style spring motion. Everything comes from this repo and
+A Hyprland setup for the ThinkPad T480. Graphite surfaces, one accent that
+follows the wallpaper, glass panels, Apple-style spring motion. Everything comes from this repo and
 `install.sh`, so a wiped laptop is one script away from the same desktop.
 
 ## What you get
@@ -45,6 +45,7 @@ tty2 stays a normal login if anything goes wrong.
 | Super+A | Launchpad |
 | Super+V | clipboard history |
 | Super+. | Control Center |
+| Click the clock | Calendar |
 | Super+, | Focus (do not disturb) |
 | Super+N | bring back the last notification |
 | Super+Shift+W | wallpaper picker |
@@ -66,8 +67,56 @@ Edit `config/theme/macglass/palette.toml`, then:
     python3 config/theme/macglass/generate.py
 
 That rewrites the colors for kitty, tmux, nvim, eww, rofi, mako, hyprlock,
-Hyprland, LibreWolf and Vesktop, and prints a contrast check. `--check` fails if
-a generated file is out of date.
+LibreWolf, the start page, fastfetch, the Qt/GTK theme and Vesktop, and prints a
+contrast check. `--check` fails if a generated file is out of date. The
+generated files are build output and are not in git; `install.sh` writes them
+(and runs `git rm --cached` once on an older checkout that still tracks them).
+
+### Accent from the wallpaper
+
+Every wallpaper change (selector, random) runs
+`config/hypr/scripts/accent.sh`. It shrinks the wallpaper with ImageMagick,
+lets every colorful pixel vote for its hue (weighted by saturation, so a vivid
+subject beats a gray haze), and maps the winning hue to the nearest of seven
+Apple accents: green, blue, purple, pink, red, orange, yellow. Gray or very dark
+wallpapers keep the default (green). The choice is saved in
+`~/.local/state/macglass/accent`, all themed files are rewritten, and these are
+reloaded live: kitty, tmux, the bar, mako, Spotlight, Control Center, Calendar.
+GTK and Qt apps, hyprlock, nvim, fastfetch and the browser pick it up the next
+time they start. `--restore` at login does not re-theme.
+
+    accent.sh                 re-read the current wallpaper
+    accent.sh blue            force an accent (until the next wallpaper change)
+    accent.sh --reset         back to the default
+
+Terminal green, battery "ok" and syntax strings stay the fixed system green; only
+the accent role moves. Colors and the seven accents live in `palette.toml`
+(`[accents.*]`); the picker is `config/theme/macglass/accent.py IMAGE --debug`.
+
+## Start page (LibreWolf)
+
+`config/macglass/startpage` is a local page that LibreWolf opens as home page and
+for new tabs: large clock with date and ISO week, greeting, search bar, quick
+link tiles, today's and tomorrow's calendar events, and the weather. The
+background is a soft copy of your wallpaper and the accent follows it.
+
+- Edit `config/macglass/startpage/config.js`: name, time zone, search engine,
+  search shortcuts (`g linux` searches Google, `gh`, `yt`, `aur`, `wiki`), the
+  weather location (or `null` to switch it off) and the tiles.
+- Press `/` to focus the search, Escape clears it. Typing an address opens it.
+- Events come from the calendar: after every sync `macglass-calendar` writes the
+  next 8 days to `startpage/events.js`. Nothing else reads your calendar.
+- Weather is the only network request, to open-meteo.com (no key). Disable it in
+  `config.js` if you do not want that.
+- The page formats all times in the zone from `config.js`: LibreWolf reports UTC
+  to web pages (resistFingerprinting), so the browser's own zone cannot be used.
+- `./install.sh extras` writes `librewolf.overrides.cfg` (home page, startup
+  page, new tab). The home page is a plain preference and reliable. Firefox has
+  no setting for a custom new tab address, so the overrides file also points the
+  internal new tab module at the page; this is best effort and depends on the
+  LibreWolf build. If new tabs stay the stock page, install the "New Tab
+  Override" add-on and give it `file:///home/YOU/.config/macglass/startpage/index.html`
+  (or open the page from the home button).
 
 ## Native Spotlight and Control Center
 
@@ -91,6 +140,57 @@ Styling is runtime CSS in `config/macglass/` (linked to `~/.config/macglass`).
 points live in `src/common/glyphs.h`. Env overrides: `MACGLASS_SCRIPTS`,
 `MACGLASS_CONFIG`. If the binaries are missing, the old rofi Spotlight and eww
 Control Center are used automatically. Build output is gitignored.
+
+## Calendar
+
+Click the clock in the bar. `macglass-calendar` (C, GTK4, `src/calendar`) shows
+a month grid with ISO week numbers, one colored dot per calendar under days that
+have events, and the events of the selected day below it. It syncs your Google
+calendars read only, through their secret iCal links, and keeps a local copy, so
+it works offline.
+
+Setup (the installer creates `config/macglass/calendar.conf` from
+`calendar.conf.example`):
+
+1. Google Calendar on the web, Settings, click a calendar in the left list,
+   "Integrate calendar", copy "Secret address in iCal format".
+2. Paste it into `~/.config/macglass/calendar.conf`, one group per calendar:
+
+        [general]
+        week_start=monday
+        refresh_minutes=15
+
+        [Personal]
+        url=https://calendar.google.com/calendar/ical/.../private-.../basic.ics
+        color=sage
+
+        [Clients]
+        url=webcal://...
+        color=#039be5
+        name=Clients
+
+Google does not put calendar colors into the feed, so they are set here (hex or
+a Google name: tomato flamingo tangerine banana sage basil peacock blueberry
+lavender grape graphite; without a color the Google palette is cycled).
+
+- `calendar.conf` is gitignored because the links are secrets. A fresh install
+  needs them pasted again. The file is created with mode 600.
+- The links never appear on a command line: `curl` reads them from a private
+  temporary config file, and they are stripped from error messages.
+- Copies live in `~/.cache/macglass/calendar/`. When the network is down the
+  status line says "Offline" and shows the saved copy. Click the status line or
+  press `r` to retry. It refreshes on open (if older than 2 minutes) and every
+  `refresh_minutes`.
+- Keys: arrows or h j k l move by day and week, PageUp/PageDown change month,
+  Home or `t` is today, `r` syncs, Escape closes. The mouse wheel changes month.
+- Recurring events (daily to yearly, BYDAY, EXDATE, moved or cancelled single
+  instances), time zones and all-day or multi-day events are handled. `make -C src test`
+  builds `build/ics_test FILE FROM TO` to list the events of a feed for debugging.
+
+        macglass-calendar [toggle|preload|quit|sync]
+
+Colors and spacing live in `config/macglass/calendar.css`. Without the binary
+the bar falls back to the old eww calendar.
 
 ## Qt and GTK apps
 
@@ -117,7 +217,7 @@ able to edit it. On battery, blur and shadows get lighter automatically.
     config/rofi/      Launchpad, fallback Spotlight, scripts/
     config/mako/      notifications (generated)
     config/theme/     Qt/GTK theme files, kdeglobals, qt6ct colors, kvantum.py
-    config/theme/macglass/   palette.toml and generate.py
+    config/theme/macglass/   palette.toml, generate.py and accent.py
     system/           autologin, charge limit, sudoers, udev, lid handling
     assets/           default wallpaper
     scripts/doctor.sh

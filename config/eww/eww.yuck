@@ -52,7 +52,7 @@
       (workspaces-pills)
       (label :class "win-title" :limit-width 60 :text title))
     (eventbox :class "clock-btn" :cursor "pointer"
-              :onclick "~/.config/eww/scripts/popover.sh toggle calendar"
+              :onclick "~/.config/hypr/scripts/calendar.sh"
       (label :class "clock" :text clock))
     (box :class "right" :halign "end" :space-evenly false :spacing 2
       (bar-lte)

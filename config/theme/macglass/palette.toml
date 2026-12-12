@@ -1,7 +1,9 @@
 # macglass palette: the one source of truth for the rice.
 # Edit a value here, run `python3 config/theme/macglass/generate.py`, and
-# kitty, tmux, nvim, eww, rofi, mako, hyprlock, Hyprland, LibreWolf and
-# Vesktop all pick it up. The generator also checks text contrast.
+# kitty, tmux, nvim, eww, rofi, mako, hyprlock, Hyprland, LibreWolf, the start
+# page and Vesktop all pick it up. The generator also checks text contrast.
+# The generated files are not in git: install.sh and the wallpaper selector
+# write them, so changing the wallpaper never dirties the repo.
 
 [surface]
 bg       = "#1a1a1c"   # window background
@@ -19,10 +21,48 @@ secondary = "#a1a1a6"
 dim       = "#8e8e93"  # tertiary label, lifted from #6e6e73 for 4.5:1 contrast
 faint     = "#636366"  # decoration only, never text
 
+# The accent: focus, selection, cursor, toggles on, the clock tile, links.
+# It follows the wallpaper (see accent.py): the dominant hue is mapped to the
+# nearest of these seven Apple accents. "default" is used until a wallpaper has
+# been chosen and for wallpapers without a clear color. "green" below is also
+# the fixed system green for terminal color 2, "ok" states and syntax strings.
 [accent]
-green        = "#30d158"  # the one accent: focus, selection, cursor, toggles on
-green_bright = "#32d74b"
-on_green     = "#10260f"  # text drawn on top of the accent
+default = "green"
+
+[accents.green]
+base   = "#30d158"
+bright = "#32d74b"
+on     = "#10260f"   # text drawn on top of the accent
+
+[accents.blue]
+base   = "#0a84ff"
+bright = "#409cff"
+on     = "#0a1724"
+
+[accents.purple]
+base   = "#bf5af2"
+bright = "#da8fff"
+on     = "#1b0a24"
+
+[accents.pink]
+base   = "#ff375f"
+bright = "#ff6482"
+on     = "#240a0f"
+
+[accents.red]
+base   = "#ff453a"
+bright = "#ff6961"
+on     = "#240c0a"
+
+[accents.orange]
+base   = "#ff9f0a"
+bright = "#ffb340"
+on     = "#241a0a"
+
+[accents.yellow]
+base   = "#ffd60a"
+bright = "#ffd426"
+on     = "#241f0a"
 
 [ansi]
 red    = "#ff453a"

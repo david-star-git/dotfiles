@@ -8,6 +8,7 @@ Whole-file outputs are overwritten. Files that carry hand-written code get
 only the text between their BEGIN PALETTE and END PALETTE markers replaced.
 """
 
+import os
 import sys
 import tomllib
 from pathlib import Path
@@ -18,7 +19,11 @@ CONFIG = HERE.parents[1]  # repo/config
 with open(HERE / "palette.toml", "rb") as fh:
     PAL = tomllib.load(fh)
 
-S, T, A, N, G, GEO = (PAL[k] for k in ("surface", "text", "accent", "ansi", "glass", "geometry"))
+S, T, N, G, GEO = (PAL[k] for k in ("surface", "text", "ansi", "glass", "geometry"))
+ACCENTS = PAL["accents"]
+GREEN = ACCENTS["green"]        # fixed system green: ANSI green, ok states, syntax strings
+AC = dict(ACCENTS[PAL["accent"]["default"]])  # the active accent, set by main()
+AC_NAME = PAL["accent"]["default"]
 
 
 # ---------------------------------------------------------------- color math
@@ -68,20 +73,20 @@ foreground {T['fg']}
 background {S['bg']}
 dim_foreground {T['dim']}
 selection_foreground {S['bg']}
-selection_background {A['green']}
-cursor {A['green_bright']}
+selection_background {AC['base']}
+cursor {AC['bright']}
 cursor_text_color {S['bg']}
 url_color {N['blue']}
 mark1_foreground {S['bg']}
 mark1_background {T['secondary']}
 mark2_foreground {S['bg']}
-mark2_background {A['green']}
-active_border_color {A['green']}
+mark2_background {AC['base']}
+active_border_color {AC['base']}
 inactive_border_color {S['graphite']}
 
 color0  {S['graphite']}
 color1  {N['red']}
-color2  {A['green']}
+color2  {GREEN['base']}
 color3  {N['yellow']}
 color4  {N['blue']}
 color5  {N['pink']}
@@ -89,7 +94,7 @@ color6  {N['teal']}
 color7  {T['secondary']}
 color8  {T['dim']}
 color9  {N['red']}
-color10 {A['green_bright']}
+color10 {GREEN['bright']}
 color11 {N['yellow']}
 color12 {N['blue']}
 color13 {N['pink']}
@@ -113,7 +118,7 @@ set -g status-style "bg=default,fg={T['secondary']}"
 set -g status-left-length 40
 set -g status-right-length 0
 # The session pill turns orange while the prefix (Ctrl+a) is armed.
-set -g status-left "#{{?client_prefix,#[bg={N['orange']}],#[bg={A['green']}]}}#[fg={S['bg']},bold] #S #[default] "
+set -g status-left "#{{?client_prefix,#[bg={N['orange']}],#[bg={AC['base']}]}}#[fg={S['bg']},bold] #S #[default] "
 set -g status-right ""
 
 set -g window-status-separator ""
@@ -121,11 +126,11 @@ set -g window-status-format "#[fg={T['dim']}] #I #W "
 set -g window-status-current-format "#[bg={S['graphite']},fg={T['fg']},bold] #I #W#{{?window_zoomed_flag, Z,}} #[default]"
 
 set -g pane-border-style "fg={S['graphite']}"
-set -g pane-active-border-style "fg={A['green']}"
+set -g pane-active-border-style "fg={AC['base']}"
 set -g message-style "bg={S['glass']},fg={T['fg']}"
-set -g message-command-style "bg={S['glass']},fg={A['green']}"
-set -g mode-style "bg={A['green']},fg={S['bg']}"
-set -g display-panes-active-colour "{A['green']}"
+set -g message-command-style "bg={S['glass']},fg={AC['base']}"
+set -g mode-style "bg={AC['base']},fg={S['bg']}"
+set -g display-panes-active-colour "{AC['base']}"
 set -g display-panes-colour "{T['dim']}"
 """
 
@@ -134,9 +139,9 @@ def nvim():
     cp = {
         "rosewater": N["pink"], "flamingo": N["pink"], "pink": N["pink"],
         "mauve": N["violet"], "red": N["red"], "maroon": N["red"],
-        "peach": N["orange"], "yellow": N["yellow"], "green": A["green"],
+        "peach": N["orange"], "yellow": N["yellow"], "green": GREEN["base"],
         "teal": N["mint"], "sky": N["cyan"], "sapphire": N["teal"],
-        "blue": N["blue"], "lavender": N["indigo"],
+        "blue": N["blue"], "lavender": AC["base"],
         "text": T["fg"], "subtext1": T["subtext"], "subtext0": T["secondary"],
         "overlay2": T["dim"], "overlay1": T["dim"], "overlay0": T["faint"],
         "surface2": S["line"], "surface1": S["graphite"], "surface0": S["surface0"],
@@ -159,7 +164,7 @@ def eww():
         ("bg", S["bg"]), ("mantle", S["mantle"]), ("glass", S["glass"]),
         ("graphite", S["graphite"]), ("line", S["line"]),
         ("fg", T["fg"]), ("secondary", T["secondary"]), ("dim", T["dim"]),
-        ("green", A["green"]), ("on-green", A["on_green"]),
+        ("accent", AC['base']), ("on-accent", AC['on']), ("green", GREEN['base']),
         ("red", N["red"]), ("orange", N["orange"]), ("yellow", N["yellow"]),
         ("blue", N["blue"]), ("pink", N["pink"]), ("teal", N["teal"]),
     ]
@@ -186,8 +191,8 @@ def rofi():
     fg:          {T['fg']}ff;
     secondary:   {T['secondary']}ff;
     dim:         {T['dim']}ff;
-    accent:      {A['green']}ff;
-    on-accent:   {A['on_green']}ff;
+    accent:      {AC['base']}ff;
+    on-accent:   {AC['on']}ff;
     tile:        #ffffff14;
     hairline:    #ffffff1f;
     red:         {N['red']}ff;
@@ -198,7 +203,7 @@ def rofi():
 def gtk_css():
     rows = {
         "bg": S["bg"], "mantle": S["mantle"], "fg": T["fg"], "secondary": T["secondary"],
-        "dim": T["dim"], "green": A["green"], "on_green": A["on_green"], "red": N["red"],
+        "dim": T["dim"], "accent": AC['base'], "on_accent": AC['on'], "green": GREEN['base'], "red": N["red"],
         "orange": N["orange"], "yellow": N["yellow"], "blue": N["blue"], "pink": N["pink"],
     }
     out = ["/* Generated by config/theme/macglass/generate.py. Do not edit by hand. */"]
@@ -226,31 +231,31 @@ def kdeglobals():
             f"BackgroundAlternate={rgb_csv(alt)}",
             f"ForegroundNormal={rgb_csv(fg)}",
             f"ForegroundInactive={rgb_csv(inactive)}",
-            f"ForegroundActive={rgb_csv(A['green'])}",
+            f"ForegroundActive={rgb_csv(AC['base'])}",
             f"ForegroundLink={rgb_csv(N['blue'])}",
             f"ForegroundVisited={rgb_csv(N['violet'])}",
             f"ForegroundNegative={rgb_csv(N['red'])}",
             f"ForegroundNeutral={rgb_csv(N['orange'])}",
-            f"ForegroundPositive={rgb_csv(A['green'])}",
-            f"DecorationFocus={rgb_csv(A['green'])}",
-            f"DecorationHover={rgb_csv(A['green'])}",
+            f"ForegroundPositive={rgb_csv(GREEN['base'])}",
+            f"DecorationFocus={rgb_csv(AC['base'])}",
+            f"DecorationHover={rgb_csv(AC['base'])}",
             "",
         ])
 
     sel = "\n".join([
         "[Colors:Selection]",
-        f"BackgroundNormal={rgb_csv(A['green'])}",
-        f"BackgroundAlternate={rgb_csv(A['green_bright'])}",
-        f"ForegroundNormal={rgb_csv(A['on_green'])}",
-        f"ForegroundInactive={rgb_csv(A['on_green'])}",
-        f"ForegroundActive={rgb_csv(A['on_green'])}",
-        f"ForegroundLink={rgb_csv(A['on_green'])}",
-        f"ForegroundVisited={rgb_csv(A['on_green'])}",
+        f"BackgroundNormal={rgb_csv(AC['base'])}",
+        f"BackgroundAlternate={rgb_csv(AC['bright'])}",
+        f"ForegroundNormal={rgb_csv(AC['on'])}",
+        f"ForegroundInactive={rgb_csv(AC['on'])}",
+        f"ForegroundActive={rgb_csv(AC['on'])}",
+        f"ForegroundLink={rgb_csv(AC['on'])}",
+        f"ForegroundVisited={rgb_csv(AC['on'])}",
         f"ForegroundNegative={rgb_csv(N['red'])}",
         f"ForegroundNeutral={rgb_csv(N['orange'])}",
-        f"ForegroundPositive={rgb_csv(A['on_green'])}",
-        f"DecorationFocus={rgb_csv(A['green'])}",
-        f"DecorationHover={rgb_csv(A['green'])}",
+        f"ForegroundPositive={rgb_csv(AC['on'])}",
+        f"DecorationFocus={rgb_csv(AC['base'])}",
+        f"DecorationHover={rgb_csv(AC['base'])}",
         "",
     ])
     out = ["# Generated by config/theme/macglass/generate.py. Do not edit by hand.", ""]
@@ -275,8 +280,8 @@ def qt6ct_colors():
         return ", ".join("#ff" + v.lstrip("#") for v in vals)
 
     active = row(T["fg"], S["surface0"], S["line"], S["graphite"], S["crust"], S["graphite"],
-                 T["fg"], "#ffffff", T["fg"], S["mantle"], S["bg"], "#000000", A["green"],
-                 A["on_green"], N["blue"], N["violet"], S["bg"], S["glass"], T["fg"], T["dim"])
+                 T["fg"], "#ffffff", T["fg"], S["mantle"], S["bg"], "#000000", AC['base'],
+                 AC['on'], N["blue"], N["violet"], S["bg"], S["glass"], T["fg"], T["dim"])
     disabled = row(T["faint"], S["surface0"], S["line"], S["graphite"], S["crust"], S["graphite"],
                    T["faint"], "#ffffff", T["faint"], S["mantle"], S["bg"], "#000000",
                    S["graphite"], T["dim"], N["blue"], N["violet"], S["bg"], S["glass"],
@@ -290,8 +295,8 @@ def qt6ct_colors():
 
 def gtk4_css():
     rows = {
-        "accent_bg_color": A["green"], "accent_fg_color": A["on_green"],
-        "accent_color": A["green"],
+        "accent_bg_color": AC['base'], "accent_fg_color": AC['on'],
+        "accent_color": AC['base'],
         "window_bg_color": S["bg"], "window_fg_color": T["fg"],
         "view_bg_color": S["mantle"], "view_fg_color": T["fg"],
         "headerbar_bg_color": S["mantle"], "headerbar_fg_color": T["fg"],
@@ -299,7 +304,7 @@ def gtk4_css():
         "card_bg_color": S["surface0"], "card_fg_color": T["fg"],
         "popover_bg_color": S["glass"], "popover_fg_color": T["fg"],
         "dialog_bg_color": S["bg"], "dialog_fg_color": T["fg"],
-        "destructive_bg_color": N["red"], "success_color": A["green"],
+        "destructive_bg_color": N["red"], "success_color": GREEN['base'],
         "warning_color": N["orange"], "error_color": N["red"],
     }
     out = ["/* Generated by config/theme/macglass/generate.py. Do not edit by hand. */"]
@@ -311,14 +316,14 @@ def gtk3_css():
     rows = {
         "theme_bg_color": S["bg"], "theme_fg_color": T["fg"],
         "theme_base_color": S["mantle"], "theme_text_color": T["fg"],
-        "theme_selected_bg_color": A["green"], "theme_selected_fg_color": A["on_green"],
+        "theme_selected_bg_color": AC['base'], "theme_selected_fg_color": AC['on'],
         "theme_unfocused_bg_color": S["bg"], "theme_unfocused_fg_color": T["secondary"],
         "theme_unfocused_base_color": S["mantle"], "theme_unfocused_text_color": T["secondary"],
         "theme_unfocused_selected_bg_color": S["graphite"],
         "theme_unfocused_selected_fg_color": T["fg"],
         "insensitive_bg_color": S["bg"], "insensitive_fg_color": T["dim"],
         "borders": S["line"], "warning_color": N["orange"], "error_color": N["red"],
-        "success_color": A["green"],
+        "success_color": GREEN['base'],
     }
     out = ["/* Generated by config/theme/macglass/generate.py. Do not edit by hand. */"]
     out += [f"@define-color {k} {v};" for k, v in rows.items()]
@@ -331,11 +336,11 @@ def kvantum_colors():
         ("window.color", S["bg"]), ("base.color", S["mantle"]), ("alt.base.color", S["bg"]),
         ("button.color", S["surface0"]), ("light.color", S["line"]),
         ("mid.light.color", S["graphite"]), ("dark.color", S["crust"]),
-        ("mid.color", S["graphite"]), ("highlight.color", A["green"]),
+        ("mid.color", S["graphite"]), ("highlight.color", AC['base']),
         ("inactive.highlight.color", S["graphite"]), ("text.color", T["fg"]),
         ("window.text.color", T["fg"]), ("button.text.color", T["fg"]),
         ("disabled.text.color", T["dim"]), ("tooltip.base.color", S["glass"]),
-        ("tooltip.text.color", T["fg"]), ("highlight.text.color", A["on_green"]),
+        ("tooltip.text.color", T["fg"]), ("highlight.text.color", AC['on']),
         ("link.color", N["blue"]), ("link.visited.color", N["violet"]),
     ]
     return "[GeneralColors]\n" + "\n".join(f"{k}={v}" for k, v in rows) + "\n"
@@ -357,7 +362,7 @@ border-radius=26
 border-color={hex8('#ffffff', G['border_idle'] + 0.04)}
 background-color={hex8('#0c0c0e', G['island'])}
 text-color={T['fg']}
-progress-color=over {A['green']}
+progress-color=over {AC['base']}
 icons=1
 max-icon-size=40
 icon-border-radius=12
@@ -388,7 +393,7 @@ def hyprlock_vars():
     lines = ["# Generated by config/theme/macglass/generate.py. Do not edit by hand."]
     lines += [
         v("bg", S["bg"]), v("fg", T["fg"]), v("secondary", T["secondary"]),
-        v("dim", T["dim"]), v("green", A["green"]), v("red", N["red"]),
+        v("dim", T["dim"]), v("accent", AC['base']), v("green", GREEN['base']), v("red", N["red"]),
         v("glass", S["glass"], G["popover"]), v("hairline", "#ffffff", 0.18),
     ]
     return "\n".join(lines) + "\n"
@@ -398,8 +403,8 @@ def css_vars(prefix):
     rows = {
         "bg": S["bg"], "mantle": S["mantle"], "crust": S["crust"], "glass": S["glass"], "surface0": S["surface0"],
         "graphite": S["graphite"], "line": S["line"], "fg": T["fg"],
-        "secondary": T["secondary"], "dim": T["dim"], "green": A["green"],
-        "on-green": A["on_green"], "red": N["red"], "orange": N["orange"],
+        "secondary": T["secondary"], "dim": T["dim"], "accent": AC['base'],
+        "on-accent": AC['on'], "green": GREEN['base'], "red": N["red"], "orange": N["orange"],
         "yellow": N["yellow"], "blue": N["blue"], "pink": N["pink"],
         "teal": N["teal"], "mint": N["mint"], "violet": N["violet"],
     }
@@ -430,6 +435,11 @@ def vesktop_block():
     return css_vars("mg").rstrip("\n")
 
 
+def startpage_palette():
+    return ("/* Generated by config/theme/macglass/generate.py. Do not edit by hand. */\n"
+            + css_vars("mg"))
+
+
 WHOLE = {
     "kitty/colors-macglass.conf": kitty,
     "tmux/theme.conf": tmux,
@@ -437,6 +447,7 @@ WHOLE = {
     "eww/palette.scss": eww,
     "rofi/palette.rasi": rofi,
     "macglass/palette.css": gtk_css,
+    "macglass/startpage/palette.css": startpage_palette,
     "theme/kdeglobals": kdeglobals,
     "theme/qt6ct/colors/macglass.conf": qt6ct_colors,
     "theme/gtk-4.0/gtk.css": gtk4_css,
@@ -447,10 +458,49 @@ WHOLE = {
     "librewolf/palette.css": librewolf,
 }
 
+# Hand-written files with a placeholder. Output (the key) is generated from the
+# tracked "<key>.in" file; @PALETTE@ becomes the css variables, @ACCENT_ANSI@
+# the accent as a terminal color code (38;2;R;G;B).
+TEMPLATES = {
+    "vesktop/themes/macglass.theme.css": "vesktop/themes/macglass.theme.css.in",
+    "fastfetch/config.jsonc": "fastfetch/config.jsonc.in",
+}
+
+
+def render_template(text):
+    r, g, b = rgb(AC["base"])
+    return (text.replace("@PALETTE@", css_vars("mg").rstrip("\n"))
+                .replace("@ACCENT_ANSI@", f"38;2;{r};{g};{b}"))
+
+
+# Files that carry hand-written code and only a palette block that does not
+# depend on the accent, so they stay tracked.
 BLOCKS = {
     "hypr/hyprland.lua": ("-- BEGIN PALETTE", "-- END PALETTE", hypr_lua_block),
-    "vesktop/themes/macglass.theme.css": ("/* BEGIN PALETTE */", "/* END PALETTE */", vesktop_block),
 }
+
+
+# ------------------------------------------------------------------- accent
+STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "macglass" / "accent"
+
+
+def set_accent(name):
+    global AC, AC_NAME
+    AC = dict(ACCENTS[name])
+    AC_NAME = name
+
+
+def saved_accent():
+    try:
+        name = STATE.read_text().strip()
+    except OSError:
+        return None
+    return name if name in ACCENTS else None
+
+
+def save_accent(name):
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    STATE.write_text(name + "\n")
 
 
 # --------------------------------------------------------------------- main
@@ -458,7 +508,7 @@ def contrast_report():
     bad = 0
     print("contrast against bg (text roles need 4.5):")
     roles = [("fg", T["fg"]), ("subtext", T["subtext"]), ("secondary", T["secondary"]),
-             ("dim", T["dim"]), ("green", A["green"]), ("red", N["red"]),
+             ("dim", T["dim"]), ("green", GREEN["base"]), ("red", N["red"]),
              ("orange", N["orange"]), ("yellow", N["yellow"]), ("mint", N["mint"]),
              ("teal", N["teal"]), ("cyan", N["cyan"]), ("blue", N["blue"]),
              ("violet", N["violet"]), ("pink", N["pink"])]
@@ -467,8 +517,13 @@ def contrast_report():
         flag = "" if c >= 4.5 else "  LOW"
         bad += c < 4.5
         print(f"  {name:10s} {h}  {c:5.2f}{flag}")
-    c = contrast(A["on_green"], A["green"])
-    print(f"  on_green on green  {c:5.2f}")
+    print("accents (base on bg, on-color on base; both need 4.5):")
+    for name, acc in ACCENTS.items():
+        c1, c2 = contrast(acc["base"], S["bg"]), contrast(acc["on"], acc["base"])
+        flag = "" if min(c1, c2) >= 4.5 else "  LOW"
+        bad += min(c1, c2) < 4.5
+        mark = "*" if name == AC_NAME else " "
+        print(f" {mark}{name:9s} {acc['base']}  {c1:5.2f}  {c2:5.2f}{flag}")
     return bad
 
 
@@ -479,23 +534,87 @@ def replace_block(text, begin, end, body):
     return text[: i + len(begin)] + "\n" + body + "\n" + text[j:]
 
 
+def write_if_changed(path, new, check, stale, rel, verb="wrote"):
+    old = path.read_text() if path.exists() else None
+    if old == new:
+        return
+    stale.append(rel)
+    if check:
+        return
+    if path.parent.is_symlink() or (path.parent.exists() and not path.parent.is_dir()):
+        path.parent.unlink()  # stale link from an older install
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(new)
+    print(f"{verb:7s} {rel}")
+
+
+def usage():
+    print("""usage: generate.py [options]
+  (none)             regenerate every themed file for the saved accent
+  --check            fail when a generated file is out of date
+  --wallpaper IMAGE  pick the accent from IMAGE, save it, regenerate
+  --accent NAME      use an accent (green blue purple pink red orange yellow)
+  --reset            forget the saved accent (back to the default)
+  --print            print the active accent name
+  --hex              print the active accent as rrggbb
+  --list-outputs     print the repo paths of all generated, untracked files""")
+
+
 def main():
-    check = "--check" in sys.argv
+    argv = sys.argv[1:]
+    if "-h" in argv or "--help" in argv:
+        usage()
+        return 0
+    check = "--check" in argv
+
+    if "--list-outputs" in argv:
+        for rel in list(WHOLE) + list(TEMPLATES):
+            print(f"config/{rel}")
+        return 0
+
+    if "--reset" in argv:
+        try:
+            STATE.unlink()
+        except OSError:
+            pass
+    if "--wallpaper" in argv:
+        i = argv.index("--wallpaper")
+        if i + 1 >= len(argv):
+            usage()
+            return 2
+        sys.path.insert(0, str(HERE))
+        import accent
+        name = accent.pick(argv[i + 1])[0]
+        save_accent(name)
+        print(f"accent: {name}")
+    elif "--accent" in argv:
+        i = argv.index("--accent")
+        name = argv[i + 1] if i + 1 < len(argv) else ""
+        if name not in ACCENTS:
+            print(f"unknown accent '{name}' (known: {', '.join(ACCENTS)})")
+            return 2
+        save_accent(name)
+
+    set_accent(saved_accent() or PAL["accent"]["default"])
+    if "--print" in argv:
+        print(AC_NAME)
+        return 0
+    if "--hex" in argv:
+        print(AC["base"].lstrip("#"))
+        return 0
+
     stale = []
-    bad = contrast_report()
+    bad = contrast_report() if "--quiet" not in argv else 0
 
     for rel, fn in WHOLE.items():
-        path = CONFIG / rel
-        new = fn()
-        old = path.read_text() if path.exists() else None
-        if old != new:
-            stale.append(rel)
-            if not check:
-                if path.parent.is_symlink() or (path.parent.exists() and not path.parent.is_dir()):
-                    path.parent.unlink()  # stale link from an older install
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(new)
-                print(f"wrote   {rel}")
+        write_if_changed(CONFIG / rel, fn(), check, stale, rel)
+
+    for rel, src in TEMPLATES.items():
+        tpl = CONFIG / src
+        if tpl.exists():
+            write_if_changed(CONFIG / rel, render_template(tpl.read_text()), check, stale, rel)
+        else:
+            print(f"skipped {rel} (template missing)")
 
     for rel, (begin, end, fn) in BLOCKS.items():
         path = CONFIG / rel
@@ -517,9 +636,9 @@ def main():
         print("out of date: " + ", ".join(stale))
         return 1
     if bad:
-        print(f"{bad} text color(s) below 4.5:1")
+        print(f"{bad} color(s) below 4.5:1")
         return 1
-    print("ok")
+    print(f"ok (accent: {AC_NAME})")
     return 0
 
 

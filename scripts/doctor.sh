@@ -40,6 +40,7 @@ done
 need_cmd mmcli "ModemManager, only needed for mobile data" warn
 need_cmd vnstat "data usage" warn
 need_cmd magick "ImageMagick, lock screen wallpaper copy" warn
+need_cmd wlogout "AUR wlogout, the power menu falls back to a rofi list without it" warn
 need_cmd fd "faster file search in Spotlight" warn
 need_cmd start-hyprland "falls back to Hyprland" warn
 
@@ -53,15 +54,24 @@ linked "$cfg/kitty" "$repo/config/kitty"
 linked "$cfg/tmux" "$repo/config/tmux"
 linked "$cfg/nvim" "$repo/config/nvim"
 
-section "Native shell (Spotlight, Control Panel)"
-for b in macglass-spotlight macglass-control-panel; do
+section "Native shell (Spotlight, Control Panel, Calendar)"
+for b in macglass-spotlight macglass-control-panel macglass-calendar; do
     [ -x "$HOME/.local/bin/$b" ] && pass "$b built" || fail "$b missing (run install.sh native)"
 done
 pkg-config --exists gtk4-layer-shell-0 2>/dev/null && pass "gtk4-layer-shell present" || warn "gtk4-layer-shell not found (needed to rebuild)"
 [ -f "$cfg/macglass/palette.css" ] && pass "palette.css present" || fail "palette.css missing (run theme/generate.py)"
-for f in spotlight.css control-panel.css; do
+for f in spotlight.css control-panel.css calendar.css; do
     [ -f "$cfg/macglass/$f" ] && pass "$f present" || fail "$f missing (the panels render unstyled without it)"
 done
+
+if [ -f "$cfg/macglass/calendar.conf" ]; then
+    n=$(grep -c '^url=' "$cfg/macglass/calendar.conf")
+    [ "$n" -gt 0 ] && pass "calendar: $n calendar link(s) configured" || warn "calendar.conf has no url= lines (paste your secret iCal links)"
+    [ "$(stat -c %a "$cfg/macglass/calendar.conf")" = "600" ] || warn "calendar.conf is readable by others (chmod 600 it, the links are secrets)"
+else
+    warn "calendar.conf missing (copy calendar.conf.example and add your iCal links)"
+fi
+need_cmd curl "needed to sync the calendar" warn
 
 section "Qt and GTK theme (Dolphin and friends)"
 need_cmd kvantummanager "package kvantum, needed for the Qt style" fail
@@ -77,6 +87,28 @@ if python3 "$repo/config/theme/macglass/generate.py" --check >/dev/null 2>&1; th
     pass "generated files match palette.toml"
 else
     fail "generated files are stale (run: python3 config/theme/macglass/generate.py)"
+fi
+
+acc="$(python3 "$repo/config/theme/macglass/generate.py" --print 2>/dev/null)"
+[ -n "$acc" ] && pass "accent: $acc (follows the wallpaper)" || warn "could not read the accent"
+[ -x "$cfg/hypr/scripts/accent.sh" ] && pass "accent.sh installed" || fail "config/hypr/scripts/accent.sh missing or not executable"
+command -v magick >/dev/null 2>&1 || command -v convert >/dev/null 2>&1 \
+    && pass "ImageMagick present (wallpaper accent, start page background)" \
+    || warn "ImageMagick missing: accent cannot follow the wallpaper (pacman -S imagemagick)"
+
+section "LibreWolf start page"
+sp="$cfg/macglass/startpage"
+for f in index.html style.css app.js config.js palette.css; do
+    [ -f "$sp/$f" ] && pass "startpage/$f" || fail "startpage/$f missing"
+done
+[ -f "$sp/bg.jpg" ] && pass "startpage/bg.jpg (wallpaper background)" || warn "no startpage/bg.jpg yet (change the wallpaper once)"
+[ -f "$sp/events.js" ] && pass "startpage/events.js (calendar snapshot)" || warn "no startpage/events.js yet (the calendar writes it after a sync)"
+ov=""
+for d in "$HOME/.librewolf" "$cfg/librewolf"; do [ -f "$d/librewolf.overrides.cfg" ] && ov="$d/librewolf.overrides.cfg"; done
+if [ -n "$ov" ]; then
+    grep -q "startpage/index.html" "$ov" && pass "LibreWolf homepage set in $ov" || warn "$ov does not mention the start page (re-run: ./install.sh extras)"
+else
+    warn "no librewolf.overrides.cfg (run: ./install.sh extras)"
 fi
 
 section "Hyprland config"
@@ -167,7 +199,7 @@ if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
     pgrep -x awww-daemon >/dev/null && pass "awww-daemon running" || fail "awww-daemon not running"
     eww ping >/dev/null 2>&1 && pass "eww daemon responds" || fail "eww daemon not running (see $HOME/.cache/hypr/session.log)"
     eww active-windows 2>/dev/null | grep -q '^bar' && pass "bar is open" || fail "bar not open"
-    for b in macglass-spotlight macglass-control-panel; do
+    for b in macglass-spotlight macglass-control-panel macglass-calendar; do
         pid=$(pgrep -f "/$b" | head -n1)
         if [ -z "$pid" ]; then
             warn "$b not resident (starts on first key press)"

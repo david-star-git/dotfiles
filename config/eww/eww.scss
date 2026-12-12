@@ -35,7 +35,7 @@ window, .closer { background: transparent; }
     transition: all 280ms cubic-bezier(0.25, 0.1, 0.25, 1);
   }
   .ws.occupied { background: $secondary; }
-  .ws.active   { background: $green; min-width: 20px; }
+  .ws.active   { background: $accent; min-width: 20px; }
 
   .mod {
     padding: 0 8px; border-radius: 8px;
@@ -80,7 +80,7 @@ window, .closer { background: transparent; }
 .cal {
   padding: 6px;
   color: $fg;
-  &:selected { background: $green; color: $on-green; border-radius: 8px; }
+  &:selected { background: $accent; color: $on-accent; border-radius: 8px; }
   &.header { font-weight: 600; padding-bottom: 6px; }
   &.button { padding: 2px 8px; border-radius: 6px; color: $secondary; }
   &.button:hover { background: $tile-hover; }
@@ -104,8 +104,8 @@ window, .closer { background: transparent; }
 }
 .tile:hover { background: $tile-hover; }
 .tile.on {
-  background: $green;
-  .tile-icon, .tile-title { color: $on-green; }
+  background: $accent;
+  .tile-icon, .tile-title { color: $on-accent; }
   .tile-sub { color: rgba(16, 38, 15, 0.72); }
 }
 
@@ -154,7 +154,7 @@ window, .closer { background: transparent; }
     background: $fg; transition: margin 250ms cubic-bezier(0.25, 0.1, 0.25, 1);
   }
 }
-.switch.on { background: $green; .knob { margin-left: 18px; margin-right: 2px; } }
+.switch.on { background: $accent; .knob { margin-left: 18px; margin-right: 2px; } }
 
 .tile-chev { font-family: "Symbols Nerd Font Mono", monospace; color: $dim; padding: 0 2px 0 8px; font-size: 14px; }
 .tile.on .tile-chev { color: rgba(16, 38, 15, 0.6); }

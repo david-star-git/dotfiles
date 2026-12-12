@@ -1,0 +1,36 @@
+/**
+ * @name macglass
+ * @description Graphite surfaces with an accent that follows the wallpaper, matching the desktop.
+ * @author David
+ * @version 1.0.0
+ */
+
+/* Generated from macglass.theme.css.in by config/theme/macglass/generate.py.
+   Do not edit macglass.theme.css, edit the .in file. */
+@PALETTE@
+.theme-dark {
+  --background-primary: var(--mg-bg);
+  --background-secondary: var(--mg-mantle);
+  --background-secondary-alt: var(--mg-crust);
+  --background-tertiary: var(--mg-crust);
+  --background-floating: var(--mg-glass);
+  --background-modifier-hover: rgba(255, 255, 255, 0.06);
+  --background-modifier-selected: rgba(255, 255, 255, 0.10);
+  --background-modifier-active: rgba(255, 255, 255, 0.14);
+  --channeltextarea-background: var(--mg-surface0);
+  --text-normal: var(--mg-fg);
+  --text-muted: var(--mg-dim);
+  --header-primary: var(--mg-fg);
+  --header-secondary: var(--mg-secondary);
+  --interactive-normal: var(--mg-secondary);
+  --interactive-hover: var(--mg-fg);
+  --interactive-active: var(--mg-fg);
+  --brand-experiment: var(--mg-accent);
+  --brand-500: var(--mg-accent);
+  --text-link: var(--mg-blue);
+  --scrollbar-thin-thumb: var(--mg-graphite);
+  --scrollbar-auto-thumb: var(--mg-graphite);
+}
+
+/* keep corners soft, like the rest of the desktop */
+[class*="message_"] { border-radius: 10px; }

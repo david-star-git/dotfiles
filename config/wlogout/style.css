@@ -1,0 +1,53 @@
+/* Power menu (wlogout, GTK3 CSS). Strip of glass tiles; the hovered tile grows.
+   Layout idea borrowed from HyDE. Colors follow the macglass palette. */
+@import url("../macglass/palette.css");
+
+* {
+    background-image: none;
+    font-family: "SF Pro Text", "Inter", sans-serif;
+    font-size: 17px;
+}
+
+window {
+    background-color: rgba(8, 8, 10, 0.38);
+}
+
+button {
+    color: #a1a1a6;
+    background-color: rgba(44, 44, 48, 0.74);
+    background-repeat: no-repeat;
+    background-position: center 42%;
+    background-size: 20%;
+    border: none;
+    border-radius: 0;
+    outline-style: none;
+    box-shadow: none;
+    text-shadow: none;
+    margin: 44px 0 44px 0;
+    transition: all 0.32s cubic-bezier(.55, 0, .28, 1.45);
+}
+
+button:focus,
+button:hover {
+    color: @mg_accent;
+    background-color: rgba(255, 255, 255, 0.17);
+    background-size: 27%;
+    border-radius: 30px;
+    margin: 6px 0 6px 0;
+}
+
+#lock      { background-image: image(url("icons/lock.png"));      border-radius: 30px 0 0 30px; }
+#logout    { background-image: image(url("icons/logout.png")); }
+#suspend   { background-image: image(url("icons/suspend.png")); }
+#shutdown  { background-image: image(url("icons/shutdown.png")); }
+#hibernate { background-image: image(url("icons/hibernate.png")); }
+#reboot    { background-image: image(url("icons/reboot.png"));   border-radius: 0 30px 30px 0; }
+
+#lock:hover, #lock:focus,
+#logout:hover, #logout:focus,
+#suspend:hover, #suspend:focus,
+#shutdown:hover, #shutdown:focus,
+#hibernate:hover, #hibernate:focus,
+#reboot:hover, #reboot:focus {
+    border-radius: 30px;
+}

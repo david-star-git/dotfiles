@@ -42,7 +42,7 @@ case "$1" in
         fi
         ;;
     brightness)
-        pct="$(brightnessctl -m | awk -F, '{ gsub("%", "", $4); print $4 }')"
+        pct="$("$HOME/.config/eww/scripts/status.sh" brightness)"
         show "Brightness" "$pct"
         ;;
 esac

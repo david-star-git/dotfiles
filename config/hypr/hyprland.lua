@@ -205,7 +205,7 @@ hl.window_rule({
 -- ---------------------------------------------------------- 6b. layer rules
 -- Real glass for shell surfaces: blur what is behind them, ignore the
 -- transparent corners so rounded shapes stay clean.
-for _, ns in ipairs({ "eww-bar", "eww-cc", "eww-calendar", "rofi", "notifications" }) do
+for _, ns in ipairs({ "eww-bar", "eww-cc", "eww-calendar", "rofi", "notifications", "logout_dialog" }) do
     hl.layer_rule({
         name  = "glass-" .. ns,
         match = { namespace = "^" .. ns .. "$" },
@@ -213,9 +213,9 @@ for _, ns in ipairs({ "eww-bar", "eww-cc", "eww-calendar", "rofi", "notification
         ignore_alpha = 0.2,
     })
 end
--- Native Spotlight and Control Panel (src/). Their windows cover the screen to
+-- Native Spotlight, Control Panel and Calendar (src/). Their windows cover the screen to
 -- catch outside clicks, so only blur strongly tinted pixels (the glass card).
-for _, ns in ipairs({ "macglass-spotlight", "macglass-cc" }) do
+for _, ns in ipairs({ "macglass-spotlight", "macglass-cc", "macglass-calendar" }) do
     hl.layer_rule({
         name  = "glass-" .. ns,
         match = { namespace = "^" .. ns .. "$" },
@@ -224,6 +224,7 @@ for _, ns in ipairs({ "macglass-spotlight", "macglass-cc" }) do
     })
 end
 hl.layer_rule({ name = "native-cc-motion",   match = { namespace = "^macglass-cc$" },        animation = "popin 92%" })
+hl.layer_rule({ name = "native-cal-motion",  match = { namespace = "^macglass-calendar$" },  animation = "popin 92%" })
 hl.layer_rule({ name = "native-spot-motion", match = { namespace = "^macglass-spotlight$" }, animation = "popin 94%" })
 hl.layer_rule({ name = "popover-motion", match = { namespace = "^(eww-cc|eww-calendar)$" }, animation = "popin 92%" })
 hl.layer_rule({ name = "launcher-motion", match = { namespace = "^rofi$" },                animation = "popin 94%" })
@@ -320,9 +321,9 @@ hl.bind("XF86ScreenSaver", hl.dsp.dpms({ action = "off" }))
 -- Super+Shift+T = region to text (OCR) on the clipboard.
 hl.bind("Print", hl.dsp.exec_cmd("grim ~/Pictures/screenshot-$(date +%F-%H%M%S).png"))
 hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd(
-    'grim -g "$(slurp -b 00000088 -c 30d158ff -s 00000000 -w 0)" - | wl-copy --type image/png'))
+    'grim -g "$(slurp -b 00000088 -c $(~/.config/hypr/scripts/accent.sh --hex)ff -s 00000000 -w 0)" - | wl-copy --type image/png'))
 hl.bind(mainMod .. " + SHIFT + T", hl.dsp.exec_cmd(
-    'grim -g "$(slurp -b 00000088 -c 30d158ff -s 00000000)" - | tesseract stdin stdout -l eng | wl-copy'))
+    'grim -g "$(slurp -b 00000088 -c $(~/.config/hypr/scripts/accent.sh --hex)ff -s 00000000)" - | tesseract stdin stdout -l eng | wl-copy'))
 
 -- Session
 hl.bind(mainMod .. " + SHIFT + R", hl.dsp.exec_cmd("hyprctl reload"))

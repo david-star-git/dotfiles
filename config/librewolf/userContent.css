@@ -8,8 +8,8 @@
     --newtab-text-primary-color: var(--mg-fg) !important;
     --in-content-page-background: var(--mg-bg) !important;
     --in-content-page-color: var(--mg-fg) !important;
-    --in-content-primary-button-background: var(--mg-green) !important;
-    --in-content-primary-button-text-color: var(--mg-on-green) !important;
+    --in-content-primary-button-background: var(--mg-accent) !important;
+    --in-content-primary-button-text-color: var(--mg-on-accent) !important;
   }
   body { background: var(--mg-bg) !important; }
 }

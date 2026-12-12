@@ -1,0 +1,23 @@
+# macglass calendar. Copy to calendar.conf (install.sh does this for you) and
+# paste your secret iCal links. calendar.conf is NOT in git because the links
+# are secrets: anyone with a link can read that calendar.
+#
+# Google Calendar (web) > Settings > click the calendar in the left list >
+# "Integrate calendar" > "Secret address in iCal format". Read only.
+#
+# Every group below is one calendar. Colors: #rrggbb or a Google name
+# (tomato flamingo tangerine banana sage basil peacock blueberry lavender
+# grape graphite). Google does not put colors into the feed, so set them here.
+
+[general]
+week_start=monday
+refresh_minutes=15
+
+#[Personal]
+#url=https://calendar.google.com/calendar/ical/you%40gmail.com/private-XXXX/basic.ics
+#color=sage
+
+#[Clients]
+#url=https://calendar.google.com/calendar/ical/XXXX%40group.calendar.google.com/private-XXXX/basic.ics
+#color=peacock
+#name=Clients

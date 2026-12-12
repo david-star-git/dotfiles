@@ -388,6 +388,23 @@ install_neomutt() {
     ok "neomutt done"
 }
 
+# Regenerates every themed file from palette.toml and the saved accent. The
+# generated files are build output (the accent follows the wallpaper), so an
+# older checkout that still tracks them gets them removed from the index once.
+gen_palette() {
+    python3 "$SCRIPT_DIR/config/theme/macglass/generate.py" --quiet >/dev/null && ok "palette generated"
+    if command -v git >/dev/null 2>&1 && git -C "$SCRIPT_DIR" rev-parse --git-dir >/dev/null 2>&1; then
+        local f tracked=()
+        while IFS= read -r f; do
+            git -C "$SCRIPT_DIR" ls-files --error-unmatch -- "$f" >/dev/null 2>&1 && tracked+=("$f")
+        done < <(python3 "$SCRIPT_DIR/config/theme/macglass/generate.py" --list-outputs)
+        if [ "${#tracked[@]}" -gt 0 ]; then
+            git -C "$SCRIPT_DIR" rm --cached -q -- "${tracked[@]}"
+            warn "Generated theme files are no longer tracked. Commit once: git commit -m 'untrack generated theme files'"
+        fi
+    fi
+}
+
 # --- theme ---
 # Links Kvantum (Qt theming engine), GTK 3 and GTK 4 themes, the WhiteSur
 # GTK/icon/cursor theme, the shared color palette, and the fonts directory.
@@ -400,6 +417,17 @@ install_neomutt() {
 install_theme() {
     info "Installing theme..."
     pacman_install kvantum qt6ct nwg-look kded
+    # An older installer left dangling links here. They block the AUR packages
+    # ("exists in filesystem"), so remove them when they point into this repo.
+    local stale target
+    for stale in /usr/share/icons/WhiteSur /usr/share/icons/WhiteSur-dark; do
+        if [ -L "$stale" ]; then
+            target="$(readlink "$stale")"
+            case "$target" in
+                "$SCRIPT_DIR"/*|*/config/theme/icons/*) sudo rm -f "$stale" && ok "Removed stale link $stale" ;;
+            esac
+        fi
+    done
     yay_install whitesur-icon-theme whitesur-cursor-theme-git \
         || warn "WhiteSur icons or cursors failed to install (AUR). Retry: yay -S whitesur-icon-theme whitesur-cursor-theme-git"
 
@@ -416,7 +444,7 @@ install_theme() {
     mkdir -p "$SCRIPT_DIR/config/theme/qt6ct/colors"
 
     info "Generating theme files..."
-    python3 "$SCRIPT_DIR/config/theme/macglass/generate.py" >/dev/null && ok "palette generated"
+    gen_palette
 
     link "$SCRIPT_DIR/fonts"                       "$ORIGINAL_HOME/.fonts"
     link "$SCRIPT_DIR/config/theme/environment.d"  "$cfg/environment.d"
@@ -588,7 +616,7 @@ install_hyprland() {
     install_rofi
 
     info "Generating palette outputs..."
-    python3 "$SCRIPT_DIR/config/theme/macglass/generate.py" >/dev/null && ok "palette generated"
+    gen_palette
 
     info "Making scripts executable..."
     chmod +x "$SCRIPT_DIR"/config/hypr/scripts/*.sh \
@@ -644,41 +672,43 @@ install_eww() {
     link "$SCRIPT_DIR/config/eww" "$ORIGINAL_HOME/.config/eww"
     link "$SCRIPT_DIR/config/wlogout" "$ORIGINAL_HOME/.config/wlogout"
 
-    # Older eww configs referenced /usr/share/icons/WhiteSur paths. Keep them
-    # resolving for wlogout.
-    sudo ln -sfn "$SCRIPT_DIR/config/theme/icons/WhiteSur-green-dark" /usr/share/icons/WhiteSur
-    sudo ln -sfn "$SCRIPT_DIR/config/theme/icons/WhiteSur-green-dark" /usr/share/icons/WhiteSur-dark
-
     ok "eww bar done"
 }
 
-# --- native shell (Spotlight + Control Panel, C and GTK4) ---
+# --- native shell (Spotlight, Control Panel, Calendar; C and GTK4) ---
 # Sources live in src/. They are compiled here and installed to ~/.local/bin.
 # Build output stays in src/build (git ignores it). The look comes from the
 # stylesheets in config/macglass, so restyling needs no rebuild.
 install_native() {
     info "Installing build tools and GTK4 libraries..."
     pacman_install base-devel pkgconf gtk4 gtk4-layer-shell json-glib \
-        wl-clipboard cliphist playerctl fd
+        wl-clipboard cliphist playerctl fd curl
 
     info "Generating palette outputs..."
-    python3 "$SCRIPT_DIR/config/theme/macglass/generate.py" >/dev/null && ok "palette generated"
+    gen_palette
 
     info "Linking macglass styles..."
     mkdir -p "$ORIGINAL_HOME/.config" "$ORIGINAL_HOME/.local/bin"
     link "$SCRIPT_DIR/config/macglass" "$ORIGINAL_HOME/.config/macglass"
     chmod +x "$SCRIPT_DIR"/config/eww/scripts/*.sh "$SCRIPT_DIR"/config/hypr/scripts/*.sh 2>/dev/null
 
-    info "Compiling src/spotlight and src/control_panel..."
+    info "Compiling src/ (spotlight, control_panel, calendar)..."
     if make -C "$SCRIPT_DIR/src" PREFIX="$ORIGINAL_HOME/.local" install; then
-        ok "Installed macglass-spotlight and macglass-control-panel to ~/.local/bin"
+        ok "Installed macglass-spotlight, macglass-control-panel and macglass-calendar to ~/.local/bin"
         # Restart the resident copies so a rebuild takes effect now.
         local b
-        for b in macglass-spotlight macglass-control-panel; do
+        for b in macglass-spotlight macglass-control-panel macglass-calendar; do
             "$ORIGINAL_HOME/.local/bin/$b" quit >/dev/null 2>&1
             pkill -f "/$b" 2>/dev/null
         done
         ok "Old panels stopped; run Super+D / Super+. or relogin to start the new build"
+        # The calendar links are secrets, so calendar.conf is not in git.
+        local conf="$SCRIPT_DIR/config/macglass/calendar.conf"
+        if [ ! -e "$conf" ]; then
+            cp "$SCRIPT_DIR/config/macglass/calendar.conf.example" "$conf"
+            chmod 600 "$conf"
+            warn "Calendar: paste your secret iCal links into ~/.config/macglass/calendar.conf"
+        fi
     else
         warn "Build failed. The rofi Spotlight and eww Control Center keep working as fallback."
     fi
@@ -772,6 +802,7 @@ install_fingerprint() {
 install_extras() {
     info "Installing app themes..."
     yay_install librewolf-bin vesktop-bin
+    gen_palette
 
     # LibreWolf keeps its profile in ~/.librewolf, or under ~/.config/librewolf
     # on newer builds. Take the most recently used profile (newest prefs.js).
@@ -789,8 +820,12 @@ install_extras() {
         for f in userChrome.css userContent.css palette.css; do
             ln -sfn "$SCRIPT_DIR/config/librewolf/$f" "$best/chrome/$f"
         done
-        ln -sfn "$SCRIPT_DIR/config/librewolf/librewolf.overrides.cfg" "$(dirname "$best")/librewolf.overrides.cfg"
-        ok "LibreWolf themed (profile $best). Restart LibreWolf."
+        # A real file, not a link: it needs the absolute path of the start page.
+        local ov
+        ov="$(dirname "$best")/librewolf.overrides.cfg"
+        rm -f "$ov"
+        sed "s|@HOME@|$ORIGINAL_HOME|g" "$SCRIPT_DIR/config/librewolf/librewolf.overrides.cfg.in" > "$ov"
+        ok "LibreWolf themed, start page set (profile $best). Restart LibreWolf."
     else
         warn "No LibreWolf profile found (looked in ~/.librewolf and ~/.config/librewolf)."
         warn "Start LibreWolf once, close it, then re-run 'extras'. Or tell me: find ~ -maxdepth 4 -name prefs.js"

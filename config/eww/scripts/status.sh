@@ -143,7 +143,11 @@ mixer() {
         || echo '[]'
 }
 
-brightness() { brightnessctl -m 2>/dev/null | awk -F, '{ gsub("%", "", $4); print $4 }'; }
+# act.sh and osd.sh set brightness on a perceptual curve (brightnessctl -e4), so
+# the raw level has to be mapped back or the slider lands in the wrong place.
+brightness() {
+    brightnessctl -m 2>/dev/null | awk -F, '$5 > 0 { v = int(100 * ($3 / $5) ^ 0.25 + 0.5); if (v > 100) v = 100; print v }'
+}
 
 volume() {
     local out vol muted=false

@@ -34,6 +34,8 @@ make_lock_image() {
 }
 
 set_image() {
+    local retheme=1
+    [ "${2:-}" = "--no-accent" ] && retheme=0
     make_lock_image "$1"
     wait_for_daemon || { echo "awww daemon is not running" >&2; exit 1; }
     awww img "$1" \
@@ -43,6 +45,10 @@ set_image() {
         --transition-fps 60 \
         --transition-bezier .25,.1,.25,1
     printf '%s\n' "$1" > "$state"
+    # Recolor the system from the new wallpaper (runs detached, takes a moment).
+    if [ "$retheme" = 1 ] && [ -x "$HOME/.config/hypr/scripts/accent.sh" ]; then
+        setsid -f "$HOME/.config/hypr/scripts/accent.sh" "$1" >/dev/null 2>&1
+    fi
 }
 
 case "${1:-}" in
@@ -51,7 +57,13 @@ case "${1:-}" in
         [ -r "$state" ] && img="$(cat "$state")"
         [ -f "$img" ] || img="$(list_images | head -n1)"
         [ -n "$img" ] || { echo "no images in $dir" >&2; exit 1; }
-        set_image "$img"
+        # Re-theme on restore only when no accent has been computed yet.
+        if [ -e "${XDG_STATE_HOME:-$HOME/.local/state}/macglass/accent" ] \
+            && [ -e "$HOME/.config/macglass/startpage/bg.jpg" ]; then
+            set_image "$img" --no-accent
+        else
+            set_image "$img"
+        fi
         ;;
     --lock)
         img=""

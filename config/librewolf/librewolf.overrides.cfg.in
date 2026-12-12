@@ -1,0 +1,29 @@
+// LibreWolf reads this file from ~/.librewolf/ on every start.
+// Generated from config/librewolf/librewolf.overrides.cfg.in by install.sh
+// ('extras'); edit the .in file, @HOME@ becomes your home directory.
+
+// Enables userChrome.css / userContent.css.
+defaultPref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
+defaultPref("widget.gtk.rounded-bottom-corners.enabled", true);
+defaultPref("browser.theme.dark-private-windows", true);
+
+// macglass start page (config/macglass/startpage): home page and startup page.
+pref("browser.startup.page", 1);
+pref("browser.startup.homepage", "file://@HOME@/.config/macglass/startpage/index.html");
+
+// New tabs: Firefox has no setting for a custom new tab address, so point the
+// internal new tab module at the same page. Best effort: if this build does not
+// allow it, new tabs simply stay the normal ones (see README, "Start page").
+try {
+  var mgStart = "file://@HOME@/.config/macglass/startpage/index.html";
+  var mgMod = null;
+  try {
+    mgMod = ChromeUtils.importESModule("resource:///modules/AboutNewTab.sys.mjs");
+  } catch (e1) {
+    mgMod = ChromeUtils.import("resource:///modules/AboutNewTab.jsm");
+  }
+  mgMod.AboutNewTab.newTabURL = mgStart;
+  Services.obs.addObserver(function () {
+    try { mgMod.AboutNewTab.newTabURL = mgStart; } catch (e2) {}
+  }, "browser-delayed-startup-finished");
+} catch (e) {}

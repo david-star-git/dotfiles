@@ -19,7 +19,9 @@ COMMON  := common/mg.c
 SPOT_SRC  := spotlight/main.c spotlight/calc.c $(COMMON)
 PANEL_SRC := control_panel/main.c control_panel/widgets.c control_panel/pages.c $(COMMON)
 
-BINS := $(BUILD)/macglass-spotlight $(BUILD)/macglass-control-panel
+CAL_SRC   := calendar/main.c calendar/ics.c calendar/store.c $(COMMON)
+
+BINS := $(BUILD)/macglass-spotlight $(BUILD)/macglass-control-panel $(BUILD)/macglass-calendar
 
 all: $(BINS)
 
@@ -31,6 +33,18 @@ $(BUILD)/macglass-control-panel: $(PANEL_SRC) $(wildcard common/*.h control_pane
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) $(PKGCFLAGS) -o $@ $(PANEL_SRC) $(PKGLIBS) -lm
 
+$(BUILD)/macglass-calendar: $(CAL_SRC) $(wildcard common/*.h calendar/*.h)
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $(PKGCFLAGS) -o $@ $(CAL_SRC) $(PKGLIBS) -lm
+
+# Parser test, not installed: make test
+$(BUILD)/ics_test: calendar/ics_test.c calendar/ics.c calendar/ics.h
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $(shell pkg-config --cflags glib-2.0) -o $@ calendar/ics_test.c calendar/ics.c $(shell pkg-config --libs glib-2.0)
+
+test: $(BUILD)/ics_test
+	@echo "built $(BUILD)/ics_test (usage: ics_test FILE.ics FROM TO)"
+
 install: all
 	install -d $(PREFIX)/bin
 	install -m 755 $(BINS) $(PREFIX)/bin/
@@ -38,4 +52,4 @@ install: all
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all install clean
+.PHONY: all install clean test

@@ -15,7 +15,7 @@
     { "type": "terminal", "key": "term  " },
     { "type": "cpu", "key": "cpu   " },
     { "type": "memory", "key": "memory" },
-    { "type": "battery", "key": "power ", "format": "{percentage}% {status}" },
+    { "type": "battery", "key": "power " },
     { "type": "uptime", "key": "uptime" },
     "break",
     { "type": "colors", "symbol": "circle" }
