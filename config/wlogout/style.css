@@ -24,7 +24,12 @@ button {
     box-shadow: none;
     text-shadow: none;
     margin: 44px 0 44px 0;
-    transition: all 0.32s cubic-bezier(.55, 0, .28, 1.45);
+    /* border-radius is deliberately not animated: with the springy curve and the
+       shrinking margin it showed an oval for a moment when the pointer left. */
+    transition: color 0.32s cubic-bezier(.55, 0, .28, 1.45),
+                background-color 0.32s cubic-bezier(.55, 0, .28, 1.45),
+                background-size 0.32s cubic-bezier(.55, 0, .28, 1.45),
+                margin 0.32s cubic-bezier(.55, 0, .28, 1.45);
 }
 
 button:focus,

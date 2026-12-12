@@ -36,18 +36,22 @@ make_lock_image() {
 set_image() {
     local retheme=1
     [ "${2:-}" = "--no-accent" ] && retheme=0
-    make_lock_image "$1"
     wait_for_daemon || { echo "awww daemon is not running" >&2; exit 1; }
+    printf '%s\n' "$1" > "$state"
+    # The transition starts first; nothing heavy may delay or compete with it.
     awww img "$1" \
         --transition-type grow \
         --transition-pos center \
-        --transition-duration 0.9 \
+        --transition-duration 0.7 \
         --transition-fps 60 \
         --transition-bezier .25,.1,.25,1
-    printf '%s\n' "$1" > "$state"
-    # Recolor the system from the new wallpaper (runs detached, takes a moment).
+    # Lock screen copy: detached and at low priority.
+    setsid -f nice -n 19 "$0" --lock >/dev/null 2>&1
+    # Recolor the system once the transition is over (the bar reload and the
+    # panel restarts would otherwise make it stutter).
     if [ "$retheme" = 1 ] && [ -x "$HOME/.config/hypr/scripts/accent.sh" ]; then
-        setsid -f "$HOME/.config/hypr/scripts/accent.sh" "$1" >/dev/null 2>&1
+        setsid -f sh -c 'sleep 0.9; exec nice -n 10 "$1" "$2"' _ \
+            "$HOME/.config/hypr/scripts/accent.sh" "$1" >/dev/null 2>&1
     fi
 }
 

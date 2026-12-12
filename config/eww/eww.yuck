@@ -18,7 +18,7 @@
 (defvar o_limit "")
 
 ;; ---------------------------------------------------------------- data
-(deflisten workspaces :initial "[]" "~/.config/eww/scripts/listen.sh workspaces")
+(deflisten workspaces :initial "{\"main\":[],\"extra\":[]}" "~/.config/eww/scripts/listen.sh workspaces")
 (deflisten title      :initial ""   "~/.config/eww/scripts/listen.sh title")
 (deflisten volume     :initial "{\"vol\":0,\"muted\":false,\"icon\":\"󰖁\"}" "~/.config/eww/scripts/listen.sh volume")
 (deflisten media      :initial "{\"active\":false,\"status\":\"\",\"artist\":\"\",\"title\":\"\",\"art\":\"\"}" "~/.config/eww/scripts/listen.sh media")
@@ -63,11 +63,19 @@
                 :onclick "~/.config/hypr/scripts/control-center.sh"
         (label :class "icon" :text "󰘮")))))
 
+(defwidget ws-pill [n state]
+  (eventbox :cursor "pointer" :onclick "~/.config/eww/scripts/act.sh ws ${n}"
+    (box :class "ws ${state}")))
+
 (defwidget workspaces-pills []
   (box :class "workspaces" :space-evenly false :spacing 6 :valign "center"
-    (for ws in workspaces
-      (eventbox :cursor "pointer" :onclick "~/.config/eww/scripts/act.sh ws ${ws.id}"
-        (box :class "ws ${ws.state}")))))
+    (ws-pill :n 1 :state {workspaces.main[0].state ?: "empty"})
+    (ws-pill :n 2 :state {workspaces.main[1].state ?: "empty"})
+    (ws-pill :n 3 :state {workspaces.main[2].state ?: "empty"})
+    (ws-pill :n 4 :state {workspaces.main[3].state ?: "empty"})
+    (ws-pill :n 5 :state {workspaces.main[4].state ?: "empty"})
+    (for ws in {workspaces.extra}
+      (ws-pill :n {ws.id} :state {ws.state}))))
 
 (defwidget bar-lte []
   (box :class "mod lte" :visible {wwan.present} :space-evenly false :spacing 6

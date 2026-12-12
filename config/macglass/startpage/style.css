@@ -22,7 +22,8 @@ body {
 .bg {
   position: fixed; inset: 0; z-index: -1;
   background:
-    linear-gradient(rgba(21, 21, 23, 0.35), rgba(21, 21, 23, 0.55)),
+    radial-gradient(70% 55% at 50% 30%, rgba(12, 12, 14, 0.42), transparent 72%),
+    linear-gradient(rgba(21, 21, 23, 0.14), rgba(21, 21, 23, 0.32)),
     url("bg.jpg") center / cover no-repeat,
     radial-gradient(120% 80% at 50% 110%, color-mix(in srgb, var(--mg-accent) 26%, transparent), transparent 60%),
     var(--mg-bg);
@@ -38,22 +39,23 @@ main {
 
 header { text-align: center; }
 .date {
-  font-size: 15px; letter-spacing: 0.02em; color: var(--mg-secondary);
+  font-size: 15px; letter-spacing: 0.02em; color: var(--mg-fg); opacity: 0.85;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.55);
   display: flex; gap: 10px; justify-content: center; align-items: center;
 }
 .date .wk {
   font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 99px;
-  background: color-mix(in srgb, var(--mg-accent) 22%, transparent);
-  color: var(--mg-accent);
+  background: color-mix(in srgb, var(--mg-accent) 22%, rgba(20, 20, 22, 0.6));
+  color: var(--mg-accent); text-shadow: none;
 }
 .clock {
   font-size: clamp(76px, 12vw, 132px); font-weight: 200; line-height: 1.02;
   letter-spacing: -0.03em; font-variant-numeric: tabular-nums;
   color: var(--mg-fg);
-  text-shadow: 0 6px 40px rgba(0, 0, 0, 0.35);
+  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.45), 0 0 2px rgba(0, 0, 0, 0.25);
 }
 .clock .colon { color: var(--mg-accent); font-weight: 300; position: relative; top: -0.04em; }
-.greeting { font-size: 20px; font-weight: 400; color: var(--mg-secondary); margin-top: 4px; }
+.greeting { font-size: 20px; font-weight: 400; color: var(--mg-fg); opacity: 0.85; margin-top: 4px; text-shadow: 0 1px 14px rgba(0, 0, 0, 0.55); }
 
 /* Search */
 .search {
@@ -80,8 +82,8 @@ header { text-align: center; }
 .links { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 12px; max-width: 840px; }
 .link {
   width: 86px; display: flex; flex-direction: column; align-items: center; gap: 8px;
-  padding: 12px 4px 10px; border-radius: 18px; text-decoration: none; color: var(--mg-secondary);
-  font-size: 12.5px; transition: background .15s, transform .15s, color .15s;
+  padding: 12px 4px 10px; border-radius: 18px; text-decoration: none; color: var(--mg-fg);
+  font-size: 12.5px; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.6); transition: background .15s, transform .15s, color .15s;
 }
 .link:hover, .link:focus-visible { background: var(--tile-hover); color: var(--mg-fg); transform: translateY(-2px); outline: 0; }
 .link .ic {

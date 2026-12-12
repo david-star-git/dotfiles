@@ -10,12 +10,14 @@ hypr_events() {
 
 workspaces() {
     emit() {
+        # main: always workspaces 1..5, in place, so the bar can transition class
+        # changes on fixed widgets. extra: any workspace above 5 that exists.
         jq -cn --argjson w "$(hyprctl workspaces -j)" --argjson a "$(hyprctl activeworkspace -j)" '
-            [ (($w | map(select(.id > 0)) | map(.id)) + [1,2,3,4,5] | unique | .[]) as $i
-              | { id: $i,
-                  state: (if $i == $a.id then "active"
-                          elif ($w | map(select(.id == $i and .windows > 0)) | length) > 0 then "occupied"
-                          else "empty" end) } ]'
+            def st($i): if $i == $a.id then "active"
+                        elif ($w | map(select(.id == $i and .windows > 0)) | length) > 0 then "occupied"
+                        else "empty" end;
+            { main:  [ range(1; 6) as $i | { id: $i, state: st($i) } ],
+              extra: [ ($w | map(select(.id > 5)) | map(.id) | unique | .[]) as $i | { id: $i, state: st($i) } ] }'
     }
     emit
     hypr_events | while read -r line; do
