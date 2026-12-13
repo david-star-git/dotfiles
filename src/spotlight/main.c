@@ -15,6 +15,8 @@
 
 #include "../common/mg.h"
 #include "calc.h"
+#include "convert.h"
+#include "extras.h"
 
 #define APP_ID "dev.macglass.Spotlight"
 #define MAX_APPS 8
@@ -27,7 +29,9 @@ typedef enum
     KIND_APP,
     KIND_FILE,
     KIND_CLIP,
-    KIND_CMD
+    KIND_CMD,
+    KIND_ACT,
+    KIND_WEB
 } Kind;
 
 typedef enum
@@ -48,6 +52,8 @@ typedef struct
     char *hint;
     char *payload; /* path, clipboard id, calc result or shell command */
     GAppInfo *app;
+    const char *glyph; /* actions only */
+    gboolean confirm;  /* actions only: needs a second Return */
     int score;
 } Item;
 
@@ -73,6 +79,7 @@ static struct
     char *freq_path;
 
     GPtrArray *clip;             /* raw cliphist lines */
+    char *armed;                 /* payload of the action waiting for a second Return */
 
     char *file_bin;              /* fd, fdfind or NULL */
     guint file_timer;
@@ -629,6 +636,12 @@ static GtkWidget *make_row(Item *it)
         icon = make_icon_box(MG_G_CALC);
         gtk_widget_add_css_class(title, "calc");
         break;
+    case KIND_ACT:
+        icon = make_icon_box(it->glyph != NULL ? it->glyph : MG_G_POWER);
+        break;
+    case KIND_WEB:
+        icon = make_icon_box(MG_G_WEB);
+        break;
     default:
         icon = make_icon_box(MG_G_TERMINAL);
         break;
@@ -668,6 +681,10 @@ static const char *section_name(Kind kind)
         return "Clipboard";
     case KIND_CMD:
         return "Command";
+    case KIND_ACT:
+        return "Actions";
+    case KIND_WEB:
+        return "Web";
     default:
         return NULL;
     }
@@ -785,6 +802,8 @@ static void rebuild(void)
 
     g_ptr_array_set_size(S.items, 0);
 
+    char *web_title = NULL, *web_hint = NULL, *web_url = NULL;
+
     if (qraw[0] == '>')
     {
         const char *cmd = g_strstrip(qraw + 1);
@@ -794,22 +813,68 @@ static void rebuild(void)
             g_ptr_array_add(S.items, item_new(KIND_CMD, cmd, "Run in shell", cmd));
         }
     }
+    else if (S.scope == SCOPE_ALL && ex_web_keyword(qraw, &web_title, &web_hint, &web_url))
+    {
+        g_ptr_array_add(S.items, item_new(KIND_WEB, web_title, web_hint, web_url));
+    }
     else
     {
         double value;
+        char *conv_title = NULL, *conv_copy = NULL;
+        gboolean answered = FALSE;
 
-        if (S.scope == SCOPE_ALL && mg_calc(qraw, &value))
+        if (S.scope == SCOPE_ALL && ex_web_address(qraw, &web_title, &web_url))
         {
-            char *res = mg_calc_format(value);
-            char *title = g_strdup_printf("%s = %s", qraw, res);
+            g_ptr_array_add(S.items, item_new(KIND_WEB, web_title, "Open in browser", web_url));
+        }
+        if (S.scope == SCOPE_ALL)
+        {
+            MgConvKind ck = mg_convert(qraw, &conv_title, &conv_copy);
 
-            g_ptr_array_add(S.items, item_new(KIND_CALC, title, "Return to copy", res));
-            g_free(title);
-            g_free(res);
+            if (ck != MG_CONV_NONE)
+            {
+                char *hint = ck == MG_CONV_CURRENCY ? ex_rates_hint() : g_strdup("Return to copy");
+
+                g_ptr_array_add(S.items, item_new(KIND_CALC, conv_title, hint, conv_copy));
+                g_free(hint);
+                answered = TRUE;
+            }
+            else if (mg_calc(qraw, &value))
+            {
+                char *res = mg_calc_format(value);
+                char *title = g_strdup_printf("%s = %s", qraw, res);
+
+                g_ptr_array_add(S.items, item_new(KIND_CALC, title, "Return to copy", res));
+                g_free(title);
+                g_free(res);
+                answered = TRUE;
+            }
+            g_free(conv_title);
+            g_free(conv_copy);
         }
         if (S.scope == SCOPE_ALL || S.scope == SCOPE_APPS)
         {
             collect_apps(qc, S.items, S.scope == SCOPE_APPS ? 20 : (qc[0] == '\0' ? 6 : MAX_APPS));
+        }
+        if (S.scope == SCOPE_ALL)
+        {
+            for (guint i = 0; i < ex_action_count(); i++)
+            {
+                if (!ex_action_match(i, qc))
+                {
+                    continue;
+                }
+                const ExAction *a = ex_action(i);
+                gboolean armed = S.armed != NULL && strcmp(S.armed, a->command) == 0;
+                char *title = armed ? g_strdup_printf("%s? Press Return again", a->title)
+                                    : g_strdup(a->title);
+                Item *it = item_new(KIND_ACT, title, a->confirm ? "Asks to confirm" : "", a->command);
+
+                it->glyph = a->glyph;
+                it->confirm = a->confirm;
+                g_ptr_array_add(S.items, it);
+                g_free(title);
+            }
         }
         if ((S.scope == SCOPE_ALL || S.scope == SCOPE_FILES) && S.file_hits != NULL &&
             S.file_query != NULL && strcmp(S.file_query, q) == 0)
@@ -827,7 +892,19 @@ static void rebuild(void)
         {
             collect_clips(qraw, S.items, S.scope == SCOPE_CLIP ? 30 : MAX_CLIPS);
         }
+        g_free(web_title);
+        g_free(web_hint);
+        g_free(web_url);
+        web_title = web_hint = web_url = NULL;
+        if (S.scope == SCOPE_ALL && !answered && qraw[0] != '\0' &&
+            ex_web_fallback(qraw, &web_title, &web_hint, &web_url))
+        {
+            g_ptr_array_add(S.items, item_new(KIND_WEB, web_title, web_hint, web_url));
+        }
     }
+    g_free(web_title);
+    g_free(web_hint);
+    g_free(web_url);
 
     g_free(qc);
     g_free(qraw);
@@ -862,6 +939,21 @@ static void activate_index(int idx, gboolean in_terminal)
     case KIND_CALC:
         mg_spawn("sh", "-c", "printf '%s' \"$1\" | wl-copy", "sh", it->payload, NULL);
         break;
+    case KIND_WEB:
+        mg_spawn("xdg-open", it->payload, NULL);
+        break;
+    case KIND_ACT:
+        if (it->confirm && (S.armed == NULL || strcmp(S.armed, it->payload) != 0))
+        {
+            /* First Return arms the action, the second one runs it. */
+            g_free(S.armed);
+            S.armed = g_strdup(it->payload);
+            rebuild();
+            select_index(idx);
+            return;
+        }
+        mg_spawn("sh", "-c", it->payload, NULL);
+        break;
     case KIND_CMD:
         if (in_terminal)
         {
@@ -878,6 +970,7 @@ static void activate_index(int idx, gboolean in_terminal)
 
 static void set_scope(Scope scope)
 {
+    g_clear_pointer(&S.armed, g_free);
     S.scope = scope;
     gtk_label_set_text(GTK_LABEL(S.scope_chip), SCOPE_NAMES[scope]);
     gtk_widget_set_visible(S.scope_chip, scope != SCOPE_ALL);
@@ -888,6 +981,7 @@ static void set_scope(Scope scope)
 static void on_changed(GtkEditable *e, gpointer data)
 {
     (void)data;
+    g_clear_pointer(&S.armed, g_free);
     files_schedule(gtk_editable_get_text(e));
     rebuild();
 }
@@ -977,8 +1071,18 @@ static void on_active_changed(GObject *obj, GParamSpec *pspec, gpointer data)
     }
 }
 
+static void rates_changed(void)
+{
+    if (gtk_widget_get_visible(GTK_WIDGET(S.win)))
+    {
+        rebuild();
+    }
+}
+
 static void show_window(Scope scope)
 {
+    g_clear_pointer(&S.armed, g_free);
+    ex_rates_refresh(rates_changed);
     clip_refresh();
     apps_reload();
     S.shown_at = mg_now_ms();
@@ -996,6 +1100,7 @@ static void show_window(Scope scope)
 static void build_ui(void)
 {
     mg_style_init("spotlight.css");
+    ex_init();
 
     S.items = g_ptr_array_new_with_free_func(item_free);
     S.rows = g_ptr_array_new();

@@ -107,6 +107,65 @@ static void load_cache(CalSource *c)
     }
 }
 
+/* "10, 5, 0" -> out. "none"/"off"/"" -> 0 entries. Returns the count, or -1
+ * when the text holds nothing usable. Values are minutes 0..1440. */
+static int parse_minutes(const char *text, int *out)
+{
+    int n = 0;
+
+    if (text == NULL)
+    {
+        return -1;
+    }
+    char **parts = g_strsplit_set(text, ", ;", -1);
+    gboolean off = FALSE;
+
+    for (int i = 0; parts[i] != NULL; i++)
+    {
+        const char *p = parts[i];
+
+        if (p[0] == '\0')
+        {
+            continue;
+        }
+        if (g_ascii_strcasecmp(p, "none") == 0 || g_ascii_strcasecmp(p, "off") == 0)
+        {
+            off = TRUE;
+            continue;
+        }
+        char *end = NULL;
+        gint64 v = g_ascii_strtoll(p, &end, 10);
+
+        if (*end != '\0' || v < 0 || v > 1440)
+        {
+            continue;
+        }
+        gboolean dup = FALSE;
+
+        for (int k = 0; k < n; k++)
+        {
+            dup = dup || out[k] == (int)v;
+        }
+        if (!dup && n < REMIND_MAX)
+        {
+            out[n++] = (int)v;
+        }
+    }
+    g_strfreev(parts);
+    return n > 0 ? n : (off ? 0 : -1);
+}
+
+const int *store_reminders(const CalStore *s, const CalSource *src, int *n)
+{
+    if (src != NULL && src->n_remind >= 0)
+    {
+        *n = src->n_remind;
+        return src->remind;
+    }
+    *n = s->n_remind;
+    return s->remind;
+}
+
 void store_clear(CalStore *s)
 {
     if (s->cals != NULL)
@@ -128,6 +187,8 @@ void store_load(CalStore *s)
     s->cals = g_ptr_array_new_with_free_func(source_free);
     s->week_start = 1;
     s->refresh_minutes = 15;
+    s->n_remind = 1;
+    s->remind[0] = 10;
     s->conf_path = conf_path();
     s->conf_mtime = g_stat(s->conf_path, &st) == 0 ? st.st_mtime : 0;
 
@@ -156,6 +217,16 @@ void store_load(CalStore *s)
                 {
                     s->refresh_minutes = rm;
                 }
+                char *rl = g_key_file_get_string(kf, g, "reminders", NULL);
+                int tmp[REMIND_MAX];
+                int cnt = parse_minutes(rl, tmp);
+
+                if (cnt >= 0)
+                {
+                    s->n_remind = cnt;
+                    memcpy(s->remind, tmp, sizeof tmp);
+                }
+                g_free(rl);
                 continue;
             }
             char *url = g_key_file_get_string(kf, g, "url", NULL);
@@ -182,6 +253,22 @@ void store_load(CalStore *s)
             if (c->name == NULL)
             {
                 c->name = g_strdup(g);
+            }
+            c->n_remind = -1;
+            {
+                char *rl = g_key_file_get_string(kf, g, "reminders", NULL);
+                int cnt = parse_minutes(rl, c->remind);
+
+                if (cnt >= 0)
+                {
+                    c->n_remind = cnt;
+                }
+                g_free(rl);
+                if (g_key_file_has_key(kf, g, "notify", NULL) &&
+                    !g_key_file_get_boolean(kf, g, "notify", NULL))
+                {
+                    c->n_remind = 0;
+                }
             }
             c->color = normalize_color(g_key_file_get_string(kf, g, "color", NULL), index);
             hash[12] = '\0';

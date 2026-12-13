@@ -10,8 +10,9 @@ follows the wallpaper, glass panels, Apple-style spring motion. Everything comes
 - Control Center (Super+.) with Wi-Fi, Bluetooth, mobile data, airplane mode, brightness,
   volume plus a per-app mixer, now playing, power profile, both batteries,
   charge limit, Focus and Night Light
-- Spotlight (Super+D or Super+Space) for apps, files, clipboard history and a
-  calculator. Tab cycles scopes, `>cmd` runs a command, Ctrl+Return opens in kitty.
+- Spotlight (Super+D or Super+Space) for apps, files, clipboard history, a
+  calculator, unit and currency conversion, web search and system actions. Tab
+  cycles scopes, `>cmd` runs a command, Ctrl+Return opens in kitty.
   Launchpad (Super+A) is the rofi icon grid.
 - Lock screen with a big clock and fingerprint support. Autologin on tty1 lands
   on it, and the LUKS passphrase is the real boot gate.
@@ -141,6 +142,32 @@ points live in `src/common/glyphs.h`. Env overrides: `MACGLASS_SCRIPTS`,
 `MACGLASS_CONFIG`. If the binaries are missing, the old rofi Spotlight and eww
 Control Center are used automatically. Build output is gitignored.
 
+## Spotlight extras
+
+Type into Spotlight (all scope):
+
+| You type | You get |
+|---|---|
+| `15% of 240`, `20% off 80`, `240 + 15%` | the answer, Return copies it |
+| `30 km in mi`, `6 ft to cm`, `20 c to f`, `2 kg to lb`, `1 gib to mb`, `100 km/h to mph` | unit conversion (length, mass, volume, area, speed, data, time, temperature) |
+| `100 usd in pyg`, `50 eur to brl`, `1500 dollars in gs` | currency conversion |
+| `yt lofi beats`, `g something`, `w topic`, `aw hyprland`, `gh macglass`, `maps asuncion` | search that site directly |
+| `https://example.com`, `www.example.com` | open the address |
+| `lock`, `sleep`, `restart`, `shut down`, `log out`, `dnd`, `night light`, `power menu` | system actions. Log out, restart and shut down ask for a second Return |
+| anything else | the usual results plus a last row "Search the web for ..." |
+
+Currency rates come from the free open endpoint of exchangerate-api.com
+(<https://www.exchangerate-api.com>, "Rates By Exchange Rate API", updated once a
+day). It is the only network request Spotlight makes: one small download at most
+once per 24 hours, started when Spotlight opens, cached in
+`~/.cache/macglass/spotlight-rates.json`. Without the cache, or offline, the
+last saved rates are used. Turn it off with `currency=false`.
+
+Optional settings go in `~/.config/macglass/spotlight.conf` (see
+`spotlight.conf.example`): the fallback search engine (or `off`), your own search
+keywords and the currency switch. Searches open in your default browser.
+`make -C src test` runs the conversion tests.
+
 ## Calendar
 
 Click the clock in the bar. `macglass-calendar` (C, GTK4, `src/calendar`) shows
@@ -181,6 +208,14 @@ lavender grape graphite; without a color the Google palette is cycled).
   status line says "Offline" and shows the saved copy. Click the status line or
   press `r` to retry. It refreshes on open (if older than 2 minutes) and every
   `refresh_minutes`.
+- Reminders: `macglass-calendar` stays resident and sends a desktop notification
+  (through `notify-send`, so mako's Focus mode silences them) before timed
+  events. Default is 10 minutes before. Set `reminders=15, 5, 0` under
+  `[general]` (up to four values, minutes, `0` = at the start, `none` = off).
+  A calendar can override it with its own `reminders=`, or opt out with
+  `notify=false`. All-day events never remind. Each reminder fires once, also
+  across restarts (`~/.cache/macglass/calendar/reminded`), and config changes
+  are picked up within 30 seconds.
 - Keys: arrows or h j k l move by day and week, PageUp/PageDown change month,
   Home or `t` is today, `r` syncs, Escape closes. The mouse wheel changes month.
 - Recurring events (daily to yearly, BYDAY, EXDATE, moved or cancelled single

@@ -9,6 +9,7 @@
 
 #include "../common/mg.h"
 #include "ics.h"
+#include "remind.h"
 #include "store.h"
 
 #define APP_ID "dev.macglass.Calendar"
@@ -50,6 +51,8 @@ static struct
 
 static void rebuild(void);
 static void sync_all(void);
+static gboolean reload_conf_if_changed(void);
+static void write_startpage_snapshot(void);
 
 /* ---------------------------------------------------------------- helpers */
 static int now_jd(void)
@@ -618,6 +621,7 @@ static void write_startpage_snapshot(void)
 static void on_sync_done(CalSource *src, gboolean ok, gpointer user)
 {
     write_startpage_snapshot();
+    remind_dirty();
     if (C.visible)
     {
         rebuild();
@@ -642,6 +646,12 @@ static gboolean refresh_tick(gpointer data)
 static gboolean status_tick(gpointer data)
 {
     int today = now_jd();
+
+    if (!C.visible && reload_conf_if_changed())
+    {
+        write_startpage_snapshot();
+        sync_all();
+    }
 
     if (today != C.today_jd)
     {
@@ -675,24 +685,32 @@ static void hide_cal(void)
     gtk_widget_set_visible(GTK_WIDGET(C.win), FALSE);
 }
 
-static void show_cal(void)
+/* Re-read calendar.conf when it changed. Returns TRUE if it was reloaded. */
+static gboolean reload_conf_if_changed(void)
 {
-    gboolean stale = FALSE;
-    gint64 now = g_get_real_time() / G_USEC_PER_SEC;
-
-    gboolean busy = FALSE;
-
     for (guint i = 0; i < C.store.cals->len; i++)
     {
-        busy = busy || ((CalSource *)C.store.cals->pdata[i])->syncing;
+        if (((CalSource *)C.store.cals->pdata[i])->syncing)
+        {
+            return FALSE;
+        }
     }
-    if (!busy && store_conf_changed(&C.store))
+    if (!store_conf_changed(&C.store))
     {
-        store_load(&C.store);
-        apply_calendar_colors();
-        restart_refresh_timer();
-        stale = TRUE;
+        return FALSE;
     }
+    store_load(&C.store);
+    apply_calendar_colors();
+    restart_refresh_timer();
+    remind_dirty();
+    return TRUE;
+}
+
+static void show_cal(void)
+{
+    gint64 now = g_get_real_time() / G_USEC_PER_SEC;
+    gboolean stale = reload_conf_if_changed();
+
     C.visible = TRUE;
     C.today_jd = now_jd();
     select_day(C.today_jd);
@@ -933,6 +951,7 @@ static void build_ui(void)
     write_startpage_snapshot();
     rebuild();
     restart_refresh_timer();
+    remind_start(&C.store, C.tz);
     C.tick = g_timeout_add_seconds(30, status_tick, NULL);
     /* Refresh the saved copies in the background right away. */
     sync_all();

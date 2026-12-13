@@ -12,6 +12,10 @@
 [general]
 week_start=monday
 refresh_minutes=15
+# Notifications before timed events, minutes before the start (max 4 values).
+# 0 = at the start, none = no reminders. A calendar can set its own
+# reminders=... or notify=false below.
+reminders=10
 
 #[Personal]
 #url=https://calendar.google.com/calendar/ical/you%40gmail.com/private-XXXX/basic.ics

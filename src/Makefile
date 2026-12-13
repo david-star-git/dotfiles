@@ -16,10 +16,10 @@ PREFIX  ?= $(HOME)/.local
 
 COMMON  := common/mg.c
 
-SPOT_SRC  := spotlight/main.c spotlight/calc.c $(COMMON)
+SPOT_SRC  := spotlight/main.c spotlight/calc.c spotlight/convert.c spotlight/extras.c $(COMMON)
 PANEL_SRC := control_panel/main.c control_panel/widgets.c control_panel/pages.c $(COMMON)
 
-CAL_SRC   := calendar/main.c calendar/ics.c calendar/store.c $(COMMON)
+CAL_SRC   := calendar/main.c calendar/ics.c calendar/store.c calendar/remind.c $(COMMON)
 
 BINS := $(BUILD)/macglass-spotlight $(BUILD)/macglass-control-panel $(BUILD)/macglass-calendar
 
@@ -42,7 +42,12 @@ $(BUILD)/ics_test: calendar/ics_test.c calendar/ics.c calendar/ics.h
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) $(shell pkg-config --cflags glib-2.0) -o $@ calendar/ics_test.c calendar/ics.c $(shell pkg-config --libs glib-2.0)
 
-test: $(BUILD)/ics_test
+$(BUILD)/convert_test: spotlight/convert_test.c spotlight/convert.c spotlight/convert.h
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $(shell pkg-config --cflags glib-2.0 json-glib-1.0) -o $@ spotlight/convert_test.c spotlight/convert.c $(shell pkg-config --libs glib-2.0 json-glib-1.0) -lm
+
+test: $(BUILD)/ics_test $(BUILD)/convert_test
+	@$(BUILD)/convert_test
 	@echo "built $(BUILD)/ics_test (usage: ics_test FILE.ics FROM TO)"
 
 install: all

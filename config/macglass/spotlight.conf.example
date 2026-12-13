@@ -1,0 +1,20 @@
+# macglass Spotlight settings. Optional: copy to ~/.config/macglass/spotlight.conf.
+# Without this file everything below is the default.
+
+[general]
+# Currency conversion ("100 usd in pyg") downloads daily rates from
+# open.er-api.com (Rates By Exchange Rate API, https://www.exchangerate-api.com)
+# at most once per 24 hours. false = never touch the network.
+currency=true
+
+# Keyword of the search engine used by the last row "Search the web for ...".
+# off = no such row.
+web_fallback=ddg
+
+# Search keywords: type "keyword words" to search that site. The address must
+# contain %s where the search text goes. "Name|address" sets the shown name.
+# Entries here replace built-in ones (g ddg yt w aw gh maps) or add new ones.
+[web]
+#g=Google|https://www.google.com/search?q=%s
+#np=Nixpkgs|https://search.nixos.org/packages?query=%s
+#imdb=IMDb|https://www.imdb.com/find/?q=%s

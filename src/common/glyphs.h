@@ -41,5 +41,10 @@
 #define MG_G_WIFI_3        "\U000f0925"
 #define MG_G_WIFI_4        "\U000f0928"
 #define MG_G_MUSIC         "\U000f0387"
+#define MG_G_WEB           "\U000f059f"
+#define MG_G_POWER         "\U000f0425"
+#define MG_G_SLEEP         "\U000f04b2"
+#define MG_G_RESTART       "\U000f0709"
+#define MG_G_LOGOUT        "\U000f0343"
 
 #endif
