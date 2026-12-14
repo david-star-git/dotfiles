@@ -682,7 +682,9 @@ install_files_integration() {
     local dbus="$ORIGINAL_HOME/.local/share/dbus-1/services"
 
     mkdir -p "$apps" "$dbus"
-    cp "$SCRIPT_DIR/config/applications/dev.macglass.Files.desktop" "$apps/"
+    # absolute path: the Hyprland session does not have ~/.local/bin on PATH
+    sed "s|@BIN@|$ORIGINAL_HOME/.local/bin|" "$SCRIPT_DIR/config/applications/dev.macglass.Files.desktop" \
+        > "$apps/dev.macglass.Files.desktop"
     sed "s|@BIN@|$ORIGINAL_HOME/.local/bin|" \
         "$SCRIPT_DIR/config/dbus-services/org.freedesktop.FileManager1.service.in" \
         > "$dbus/org.freedesktop.FileManager1.service"

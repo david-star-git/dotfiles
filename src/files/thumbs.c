@@ -550,7 +550,14 @@ static void work(gpointer data, gpointer user)
     }
     if (pb != NULL)
     {
-        r->tex = gdk_texture_new_for_pixbuf(pb);
+        /* gdk_texture_new_for_pixbuf is deprecated in newer GTK: wrap the pixels directly */
+        GBytes *bytes = g_bytes_new_with_free_func(gdk_pixbuf_read_pixels(pb), gdk_pixbuf_get_byte_length(pb),
+                                                   (GDestroyNotify)g_object_unref, g_object_ref(pb));
+
+        r->tex = gdk_memory_texture_new(gdk_pixbuf_get_width(pb), gdk_pixbuf_get_height(pb),
+                                        gdk_pixbuf_get_has_alpha(pb) ? GDK_MEMORY_R8G8B8A8 : GDK_MEMORY_R8G8B8,
+                                        bytes, (gsize)gdk_pixbuf_get_rowstride(pb));
+        g_bytes_unref(bytes);
         g_object_unref(pb);
     }
     g_idle_add(deliver, r);

@@ -3,7 +3,7 @@ Type=Application
 Name=Files
 GenericName=File Manager
 Comment=Browse and manage files
-Exec=macglass-files %U
+Exec=@BIN@/macglass-files %U
 Icon=system-file-manager
 Terminal=false
 Categories=System;FileTools;FileManager;Utility;
@@ -13,4 +13,4 @@ Actions=new-window;
 
 [Desktop Action new-window]
 Name=New Window
-Exec=macglass-files
+Exec=@BIN@/macglass-files
