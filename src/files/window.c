@@ -740,8 +740,7 @@ void fm_window_select_in_dir(FmWindow *w, GFile *file)
     }
     GList *l = g_list_append(NULL, file);
 
-    /* select once the folder finished loading */
-    fm_tab_select_files(w->cur, l);
+    fm_tab_select_when_loaded(w->cur, l);
     g_list_free(l);
     g_object_unref(parent);
 }

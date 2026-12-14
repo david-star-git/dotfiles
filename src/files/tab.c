@@ -319,6 +319,22 @@ static void apply_pending_selection(FmTab *t)
     g_list_free_full(files, g_object_unref);
 }
 
+/* Select FILES now if the folder is loaded, otherwise as soon as it finishes loading. */
+void fm_tab_select_when_loaded(FmTab *t, GList *files)
+{
+    if (!fm_tab_loading(t) && fm_tab_n_items(t) > 0)
+    {
+        fm_tab_select_files(t, files);
+        return;
+    }
+    g_list_free_full(t->select_after, g_object_unref);
+    t->select_after = NULL;
+    for (GList *l = files; l != NULL; l = l->next)
+    {
+        t->select_after = g_list_append(t->select_after, g_object_ref(l->data));
+    }
+}
+
 void fm_tab_select_all(FmTab *t)
 {
     if (is_columns(t) && t->columns != NULL)

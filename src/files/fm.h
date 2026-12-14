@@ -116,7 +116,8 @@ GList *fm_tab_selected(FmTab *t);       /* GFile*, free with g_list_free_full(l,
 GList *fm_tab_selected_infos(FmTab *t); /* GFileInfo*, same */
 guint fm_tab_n_items(FmTab *t);
 gint64 fm_tab_total_size(FmTab *t);
-void fm_tab_select_files(FmTab *t, GList *files); /* after the folder reports them */
+void fm_tab_select_files(FmTab *t, GList *files);
+void fm_tab_select_when_loaded(FmTab *t, GList *files); /* after the folder reports them */
 void fm_tab_select_all(FmTab *t);
 void fm_tab_select_none(FmTab *t);
 void fm_tab_move_focus(FmTab *t, int dx, int dy);  /* vim keys */
