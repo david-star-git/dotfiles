@@ -612,7 +612,7 @@ install_hyprland() {
     pacman_install hyprland hyprlock hypridle hyprsunset hyprpolkitagent \
         xdg-desktop-portal-hyprland hyprcursor awww cliphist grim slurp wl-clipboard \
         libnotify playerctl inotify-tools imagemagick fd papirus-icon-theme \
-        tesseract tesseract-data-eng dolphin mako python
+        tesseract tesseract-data-eng mako python
     install_rofi
 
     info "Generating palette outputs..."
@@ -629,7 +629,6 @@ install_hyprland() {
     link "$SCRIPT_DIR/config/hypr" "$ORIGINAL_HOME/.config/hypr"
     link "$SCRIPT_DIR/config/rofi" "$ORIGINAL_HOME/.config/rofi"
     link "$SCRIPT_DIR/config/mako" "$ORIGINAL_HOME/.config/mako"
-    link "$SCRIPT_DIR/config/dolphin" "$ORIGINAL_HOME/.config/dolphin"
 
     # Wallpapers: a real folder (not a link), seeded with the default image.
     # Drop more images in and the watcher offers to use them.
@@ -675,14 +674,55 @@ install_eww() {
     ok "eww bar done"
 }
 
-# --- native shell (Spotlight, Control Panel, Calendar; C and GTK4) ---
+# Files as the default folder handler: desktop entry, the FileManager1 D-Bus
+# service (so "show in folder" from browsers and other apps opens it) and
+# the inode/directory association.
+install_files_integration() {
+    local apps="$ORIGINAL_HOME/.local/share/applications"
+    local dbus="$ORIGINAL_HOME/.local/share/dbus-1/services"
+
+    mkdir -p "$apps" "$dbus"
+    cp "$SCRIPT_DIR/config/applications/dev.macglass.Files.desktop" "$apps/"
+    sed "s|@BIN@|$ORIGINAL_HOME/.local/bin|" \
+        "$SCRIPT_DIR/config/dbus-services/org.freedesktop.FileManager1.service.in" \
+        > "$dbus/org.freedesktop.FileManager1.service"
+    update-desktop-database "$apps" 2>/dev/null || true
+    xdg-mime default dev.macglass.Files.desktop inode/directory \
+        && ok "Files is now the default folder handler" \
+        || warn "Could not set the default folder handler"
+    install_files_admin
+}
+
+# "Open as Administrator" in Files. The helper is a root-owned COPY of the
+# binary and the polkit action points at that copy, never at the user-writable
+# one: pkexec would otherwise run whatever your user can write to as root.
+# Re-run install.sh to update the helper after a rebuild.
+install_files_admin() {
+    local helper=/usr/local/libexec/macglass-files-admin
+    local policy=/usr/share/polkit-1/actions/dev.macglass.files.policy
+
+    pacman_install polkit 2>/dev/null || true
+    if sudo install -Dm755 "$ORIGINAL_HOME/.local/bin/macglass-files" "$helper" \
+        && sed "s|@HELPER@|$helper|" "$SCRIPT_DIR/config/polkit/dev.macglass.files.policy.in" \
+            | sudo tee "$policy" >/dev/null; then
+        ok "Files can open folders as Administrator (polkit, helper in /usr/local/libexec)"
+    else
+        warn "Could not install the Administrator helper (Files still works without it)"
+    fi
+}
+
+# --- native shell (Spotlight, Control Panel, Calendar, Files; C and GTK4) ---
 # Sources live in src/. They are compiled here and installed to ~/.local/bin.
 # Build output stays in src/build (git ignores it). The look comes from the
 # stylesheets in config/macglass, so restyling needs no rebuild.
 install_native() {
     info "Installing build tools and GTK4 libraries..."
     pacman_install base-devel pkgconf gtk4 gtk4-layer-shell json-glib \
-        wl-clipboard cliphist playerctl fd curl
+        wl-clipboard cliphist playerctl fd curl \
+        gvfs gvfs-mtp gvfs-smb udisks2 xdg-utils shared-mime-info
+    # Thumbnails and archives for Files. Optional: Files still works without them.
+    pacman_install ffmpegthumbnailer poppler libarchive perl-image-exiftool git 2>/dev/null \
+        || warn "Some optional Files helpers were not installed (video/RAW thumbnails, archives)"
 
     info "Generating palette outputs..."
     gen_palette
@@ -692,16 +732,17 @@ install_native() {
     link "$SCRIPT_DIR/config/macglass" "$ORIGINAL_HOME/.config/macglass"
     chmod +x "$SCRIPT_DIR"/config/eww/scripts/*.sh "$SCRIPT_DIR"/config/hypr/scripts/*.sh 2>/dev/null
 
-    info "Compiling src/ (spotlight, control_panel, calendar)..."
+    info "Compiling src/ (spotlight, control_panel, calendar, files)..."
     if make -C "$SCRIPT_DIR/src" PREFIX="$ORIGINAL_HOME/.local" install; then
-        ok "Installed macglass-spotlight, macglass-control-panel and macglass-calendar to ~/.local/bin"
+        ok "Installed macglass-spotlight, macglass-control-panel, macglass-calendar and macglass-files to ~/.local/bin"
         # Restart the resident copies so a rebuild takes effect now.
         local b
-        for b in macglass-spotlight macglass-control-panel macglass-calendar; do
+        for b in macglass-spotlight macglass-control-panel macglass-calendar macglass-files; do
             "$ORIGINAL_HOME/.local/bin/$b" quit >/dev/null 2>&1
             pkill -f "/$b" 2>/dev/null
         done
         ok "Old panels stopped; run Super+D / Super+. or relogin to start the new build"
+        install_files_integration
         # The calendar links are secrets, so calendar.conf is not in git.
         local conf="$SCRIPT_DIR/config/macglass/calendar.conf"
         if [ ! -e "$conf" ]; then

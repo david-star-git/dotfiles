@@ -235,7 +235,7 @@ hl.layer_rule({ name = "island-motion",  match = { namespace = "^notifications$"
 hl.bind(mainMod .. " + Return",         hl.dsp.exec_cmd(terminal))
 hl.bind(mainMod .. " + SHIFT + Return", hl.dsp.exec_cmd(terminal .. " -e tmux new-session"))
 hl.bind(mainMod .. " + B", hl.dsp.exec_cmd("librewolf"))
-hl.bind(mainMod .. " + E", hl.dsp.exec_cmd("dolphin"))
+hl.bind(mainMod .. " + E", hl.dsp.exec_cmd("macglass-files"))
 
 -- Launchers: Spotlight search and the Launchpad grid
 hl.bind(mainMod .. " + D",     hl.dsp.exec_cmd(script("spotlight.sh")))

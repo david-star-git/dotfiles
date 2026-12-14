@@ -227,9 +227,56 @@ lavender grape graphite; without a color the Google palette is cycled).
 Colors and spacing live in `config/macglass/calendar.css`. Without the binary
 the bar falls back to the old eww calendar.
 
+## Files
+
+`macglass-files` (Super+E) is the file manager: native C and GTK4, no KDE and no
+libadwaita. One resident process, so windows open instantly. It is also the
+default folder handler (`xdg-open`, "show in folder" through the
+`org.freedesktop.FileManager1` D-Bus name).
+
+- Views: list, icons and Miller columns (Ctrl+1/2/3), tabs (Ctrl+T), sidebar
+  with places, mounted drives (eject button) and Trash, info pane (Ctrl+I).
+- Keys: Return opens, F2 renames, Ctrl+Shift+N new folder, Ctrl+Z undo,
+  Ctrl+C/X/V, Delete trashes, Ctrl+L edits the path, Ctrl+F filters, Alt+arrows
+  history, `j k h l` move. Menu or Shift+F10 opens the context menu.
+- Copy, move, trash and delete run in the background with progress and cancel,
+  conflicts ask (skip, replace, keep both), and the last operations can be undone.
+- Drag and drop works inside Files and to other apps (GIMP and friends).
+- Devices come from udisks2 and GVfs (`gvfs`, `gvfs-mtp`, `gvfs-smb`).
+- Space is Quick Look: a large preview of images, RAW, video, PDF and text.
+  Arrows or `j k h l` move through the folder, Space or Escape closes.
+- Thumbnails for images, RAW (through exiftool or dcraw), video, PDF and
+  anything with a `.thumbnailer` file; cached in `~/.cache/thumbnails`.
+- Folders inside a git repository show badges (U untracked, M modified, A/R/D
+  staged, ! conflict) and the status bar shows the branch.
+- Info pane (Ctrl+I): preview, permissions, camera data for photos (exiftool),
+  codec and duration for media (ffprobe), and a Calculate button for folder size.
+- Open With > Other (Ctrl+Shift+O) has its own app list with search. Type a
+  command into the search to run any program, tick the box to make it the default.
+- Open as Administrator (Ctrl+Shift+A, the context menu, or the button shown for
+  a folder you cannot read) opens that folder in a separate window running as
+  root, marked with a red Administrator badge. Failed copies or deletes for lack
+  of permission offer it too. It has no Trash (Delete asks, then deletes for good)
+  and opens text files in nvim in a terminal. Setup: `./install.sh native`
+  installs a root-owned copy of the binary in `/usr/local/libexec` and a polkit
+  action for it; re-run it after rebuilding to update that copy. The copy is
+  deliberate: a polkit action pointing at a binary your user can write would let
+  any program running as you gain root.
+- State (view, sort, hidden files) is saved to `~/.local/state/macglass/files.ini`;
+  colors and spacing live in `config/macglass/files.css`.
+
+```
+macglass-files [PATH ...]        open a window (several paths become tabs)
+macglass-files --select FILE     open the folder of FILE with FILE selected
+macglass-files preload | quit
+```
+
+`macglass-files --admin PATH` exists but is meant for pkexec (see above); it does
+nothing special unless it runs as root.
+
 ## Qt and GTK apps
 
-`./install.sh theme` sets up Dolphin and other Qt apps (qt6ct + a Kvantum theme
+`./install.sh theme` sets up Qt apps (qt6ct + a Kvantum theme
 named macglass, built from the installed KvFlat theme plus the palette), KDE
 colors (`kdeglobals`), GTK 3/4 settings and WhiteSur icons and cursors from the
 AUR. Colors come from `palette.toml` like everything else. The installer

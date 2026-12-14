@@ -54,13 +54,13 @@ linked "$cfg/kitty" "$repo/config/kitty"
 linked "$cfg/tmux" "$repo/config/tmux"
 linked "$cfg/nvim" "$repo/config/nvim"
 
-section "Native shell (Spotlight, Control Panel, Calendar)"
-for b in macglass-spotlight macglass-control-panel macglass-calendar; do
+section "Native shell (Spotlight, Control Panel, Calendar, Files)"
+for b in macglass-spotlight macglass-control-panel macglass-calendar macglass-files; do
     [ -x "$HOME/.local/bin/$b" ] && pass "$b built" || fail "$b missing (run install.sh native)"
 done
 pkg-config --exists gtk4-layer-shell-0 2>/dev/null && pass "gtk4-layer-shell present" || warn "gtk4-layer-shell not found (needed to rebuild)"
 [ -f "$cfg/macglass/palette.css" ] && pass "palette.css present" || fail "palette.css missing (run theme/generate.py)"
-for f in spotlight.css control-panel.css calendar.css; do
+for f in spotlight.css control-panel.css calendar.css files.css; do
     [ -f "$cfg/macglass/$f" ] && pass "$f present" || fail "$f missing (the panels render unstyled without it)"
 done
 
@@ -73,7 +73,23 @@ else
 fi
 need_cmd curl "needed to sync the calendar" warn
 
-section "Qt and GTK theme (Dolphin and friends)"
+section "Files"
+need_cmd gio "package glib2, used for trash and mounts" fail
+pgrep -x gvfsd >/dev/null && pass "gvfs running" || warn "gvfsd not running (install gvfs; trash, MTP and network shares need it)"
+need_cmd udisksctl "package udisks2, mounts USB sticks and cards" warn
+need_cmd ffmpegthumbnailer "optional, video thumbnails" warn
+need_cmd exiftool "optional, RAW photo previews (perl-image-exiftool)" warn
+need_cmd bsdtar "optional, archives (libarchive)" warn
+need_cmd git "optional, git badges in project folders" warn
+[ -x /usr/local/libexec/macglass-files-admin ] && [ -f /usr/share/polkit-1/actions/dev.macglass.files.policy ] \
+    && pass "Files: Open as Administrator is set up" || warn "Files: Administrator helper missing (run install.sh native)"
+if [ -x /usr/local/libexec/macglass-files-admin ] && [ -x "$HOME/.local/bin/macglass-files" ] \
+    && ! cmp -s /usr/local/libexec/macglass-files-admin "$HOME/.local/bin/macglass-files"; then
+    warn "Files: Administrator helper is an older build than ~/.local/bin/macglass-files (run install.sh native)"
+fi
+[ "$(xdg-mime query default inode/directory 2>/dev/null)" = "dev.macglass.Files.desktop" ] && pass "Files is the default folder handler" || warn "default folder handler is not Files (run install.sh native)"
+
+section "Qt and GTK theme (Qt apps and friends)"
 need_cmd kvantummanager "package kvantum, needed for the Qt style" fail
 [ -e "$cfg/Kvantum/macglass/macglass.kvconfig" ] && [ -e "$cfg/Kvantum/macglass/macglass.svg" ] && pass "Kvantum theme macglass built" || fail "Kvantum theme missing (run install.sh theme)"
 [ -e "$cfg/qt6ct/qt6ct.conf" ] && [ -e "$cfg/qt6ct/colors/macglass.conf" ] && pass "qt6ct configured" || fail "qt6ct config missing (run install.sh theme)"
@@ -199,7 +215,7 @@ if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
     pgrep -x awww-daemon >/dev/null && pass "awww-daemon running" || fail "awww-daemon not running"
     eww ping >/dev/null 2>&1 && pass "eww daemon responds" || fail "eww daemon not running (see $HOME/.cache/hypr/session.log)"
     eww active-windows 2>/dev/null | grep -q '^bar' && pass "bar is open" || fail "bar not open"
-    for b in macglass-spotlight macglass-control-panel macglass-calendar; do
+    for b in macglass-spotlight macglass-control-panel macglass-calendar macglass-files; do
         pid=$(pgrep -f "/$b" | head -n1)
         if [ -z "$pid" ]; then
             warn "$b not resident (starts on first key press)"

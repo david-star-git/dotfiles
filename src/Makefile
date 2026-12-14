@@ -21,7 +21,9 @@ PANEL_SRC := control_panel/main.c control_panel/widgets.c control_panel/pages.c 
 
 CAL_SRC   := calendar/main.c calendar/ics.c calendar/store.c calendar/remind.c $(COMMON)
 
-BINS := $(BUILD)/macglass-spotlight $(BUILD)/macglass-control-panel $(BUILD)/macglass-calendar
+FILES_SRC := $(wildcard files/*.c) $(COMMON)
+
+BINS := $(BUILD)/macglass-spotlight $(BUILD)/macglass-control-panel $(BUILD)/macglass-calendar $(BUILD)/macglass-files
 
 all: $(BINS)
 
@@ -36,6 +38,10 @@ $(BUILD)/macglass-control-panel: $(PANEL_SRC) $(wildcard common/*.h control_pane
 $(BUILD)/macglass-calendar: $(CAL_SRC) $(wildcard common/*.h calendar/*.h)
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) $(PKGCFLAGS) -o $@ $(CAL_SRC) $(PKGLIBS) -lm
+
+$(BUILD)/macglass-files: $(FILES_SRC) $(wildcard common/*.h files/*.h)
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $(PKGCFLAGS) -o $@ $(FILES_SRC) $(PKGLIBS) -lm
 
 # Parser test, not installed: make test
 $(BUILD)/ics_test: calendar/ics_test.c calendar/ics.c calendar/ics.h

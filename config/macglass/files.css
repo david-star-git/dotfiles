@@ -1,0 +1,255 @@
+/* macglass Files. Colors come from palette.css (generated). The window is
+   translucent: Hyprland blurs what is behind it (windowrule for class
+   dev.macglass.Files). */
+* { font-family: "SF Pro Text", "Inter", sans-serif; font-size: 13px; color: @mg_fg; }
+
+.glyph { font-family: "Symbols Nerd Font Mono", "Symbols Nerd Font", monospace; }
+
+window.fm-win { background: alpha(@mg_bg, 0.82); border-radius: 12px; }
+
+/* ----------------------------------------------------------- sidebar */
+.side-col { background: alpha(@mg_mantle, 0.60); border-right: 1px solid alpha(@mg_hairline, 0.6); }
+.sidebar, .sidebar-box { background: transparent; }
+.sidebar-box { padding: 12px 8px 10px 8px; }
+.side-header {
+    color: @mg_dim; font-size: 11px; font-weight: 700;
+    padding: 12px 10px 4px 10px;
+}
+.side-row {
+    min-height: 28px; padding: 0 10px; border-radius: 8px; margin: 1px 0;
+    transition: background 120ms ease;
+}
+.side-row:hover { background: rgba(255, 255, 255, 0.07); }
+.side-row.active { background: rgba(255, 255, 255, 0.12); }
+.side-row.drop-hover { background: alpha(@mg_accent, 0.30); }
+.side-glyph { color: @mg_fg; font-size: 16px; min-width: 20px; }
+.side-row label { font-size: 13px; }
+.side-eject { padding: 0 4px; border-radius: 6px; color: @mg_secondary; }
+.side-eject:hover { background: rgba(255, 255, 255, 0.14); }
+
+/* -------------------------------------------------------------- toolbar */
+.main-col { background: transparent; }
+.fm-toolbar { padding: 10px 12px 6px 12px; background: transparent; box-shadow: none; border: none; }
+.tb {
+    min-height: 28px; min-width: 30px; padding: 0 8px; border-radius: 8px;
+    background: transparent; border: none; box-shadow: none;
+    transition: background 120ms ease;
+}
+.tb label { color: @mg_secondary; font-size: 15px; }
+.tb:hover { background: rgba(255, 255, 255, 0.10); }
+.tb:hover label { color: @mg_fg; }
+.tb:disabled label { color: @mg_dim; opacity: 0.5; }
+.tb.on { background: rgba(255, 255, 255, 0.16); }
+.tb.on label { color: @mg_fg; }
+
+.seg-group { background: rgba(255, 255, 255, 0.08); border-radius: 9px; padding: 2px; }
+.seg {
+    min-height: 24px; min-width: 30px; padding: 0 8px; border-radius: 7px;
+    background: transparent; border: none; box-shadow: none;
+}
+.seg label { color: @mg_secondary; font-size: 15px; }
+.seg:hover { background: rgba(255, 255, 255, 0.08); }
+.seg.on { background: rgba(255, 255, 255, 0.20); }
+.seg.on label { color: @mg_fg; }
+
+.path-frame {
+    background: rgba(255, 255, 255, 0.07); border-radius: 9px;
+    min-height: 28px; padding: 0 4px;
+}
+.pathbar button {
+    min-height: 24px; padding: 0 6px; border-radius: 6px;
+    background: transparent; border: none; box-shadow: none;
+}
+.pathbar button label { color: @mg_secondary; }
+.pathbar button:hover { background: rgba(255, 255, 255, 0.10); }
+.pathbar button.last label { color: @mg_fg; font-weight: 600; }
+.path-sep { color: @mg_dim; font-size: 10px; padding: 0 1px; }
+.path-glyph { color: @mg_fg; font-size: 14px; padding-right: 4px; }
+.path-entry, .path-entry text {
+    background: transparent; border: none; box-shadow: none; outline: none;
+}
+
+.ops-btn { background: rgba(255, 255, 255, 0.16); }
+
+/* ----------------------------------------------------------------- tabs */
+.tabbar { padding: 0 12px 6px 12px; }
+.tab {
+    min-height: 26px; padding: 0 6px 0 12px; border-radius: 8px; margin-right: 4px;
+    background: rgba(255, 255, 255, 0.05);
+    transition: background 120ms ease;
+}
+.tab:hover { background: rgba(255, 255, 255, 0.10); }
+.tab.active { background: rgba(255, 255, 255, 0.16); }
+.tab label { font-size: 12px; }
+.tab-close { min-height: 18px; min-width: 18px; padding: 0; border-radius: 9px; }
+.tab-close label { color: @mg_dim; font-size: 11px; }
+.tab-close:hover { background: rgba(255, 255, 255, 0.16); }
+
+/* ---------------------------------------------------------------- views */
+.fm-list, .fm-grid, .fm-colpane, .fm-columns, scrolledwindow, viewport { background: transparent; }
+columnview, listview, gridview { background: transparent; }
+columnview row:focus, listview row:focus, gridview child:focus { outline: none; }
+columnview > header { background: transparent; border: none; }
+columnview > header button {
+    background: transparent; border: none; box-shadow: none; color: @mg_secondary;
+    min-height: 24px; padding: 0 8px;
+}
+columnview > header button label { color: @mg_secondary; font-size: 11px; font-weight: 600; }
+columnview > header button:hover { background: rgba(255, 255, 255, 0.07); }
+columnview row, listview row, gridview child {
+    border-radius: 8px; margin: 0 6px; background: transparent;
+}
+columnview row:nth-child(even) { background: rgba(255, 255, 255, 0.025); }
+columnview row:hover, listview row:hover, gridview child:hover { background: rgba(255, 255, 255, 0.07); }
+columnview row:selected, listview row:selected, gridview child:selected {
+    background: rgba(255, 255, 255, 0.14);
+}
+columnview row:selected label, listview row:selected label, gridview child:selected label { color: @mg_fg; }
+columnview row:selected:backdrop, listview row:selected:backdrop { background: rgba(255, 255, 255, 0.14); }
+columnview cell { padding: 0 6px; }
+.col-text { color: @mg_secondary; font-size: 12px; }
+row:selected .col-text { color: @mg_fg; }
+
+.cell-row { min-height: 28px; }
+.cell-big { padding: 8px 4px 6px 4px; }
+.cell-big label { font-size: 12px; }
+.dimmed { opacity: 0.55; }
+.drop-hover { background: alpha(@mg_accent, 0.35); border-radius: 8px; }
+
+.git-badge {
+    font-size: 10px; font-weight: 800; min-width: 14px; min-height: 14px;
+    border-radius: 7px; padding: 0 3px; color: #101012;
+    background: @mg_orange;
+}
+.git-badge.untracked { background: @mg_green; }
+.git-badge.modified { background: @mg_orange; }
+.git-badge.staged { background: @mg_blue; }
+.git-badge.conflict { background: @mg_red; }
+.git-badge.ignored { background: @mg_dim; }
+
+.empty-folder { color: @mg_dim; font-size: 14px; }
+
+/* column (Miller) view */
+.fm-columns { padding: 0; }
+.col-sep { min-width: 1px; background: rgba(255, 255, 255, 0.08); }
+.fm-colpane { min-width: 220px; }
+.col-preview { padding: 24px 18px; }
+.pv-name { font-size: 15px; font-weight: 700; }
+.pv-meta { color: @mg_secondary; font-size: 12px; }
+.chev { color: @mg_dim; font-size: 11px; }
+row:selected .chev { color: @mg_fg; }
+
+/* info pane */
+.info-pane {
+    background: alpha(@mg_mantle, 0.60); border-left: 1px solid alpha(@mg_hairline, 0.6);
+    padding: 16px;
+}
+.info-name { font-size: 15px; font-weight: 700; }
+.info-key { color: @mg_dim; font-size: 11px; font-weight: 600; }
+.info-val { color: @mg_fg; font-size: 12px; }
+.info-btn {
+    min-height: 22px; padding: 0 10px; margin-top: 3px; border-radius: 6px;
+    background: rgba(255, 255, 255, 0.10); border: none; box-shadow: none; font-size: 11px;
+}
+.info-btn:hover { background: rgba(255, 255, 255, 0.18); }
+
+/* status bar and filter */
+.statusbar { padding: 4px 14px 7px 14px; }
+.statusbar label { color: @mg_dim; font-size: 11px; }
+.filter-bar { padding: 4px 14px; }
+.filter-bar entry {
+    background: rgba(255, 255, 255, 0.08); border: none; border-radius: 8px;
+    min-height: 26px; box-shadow: none;
+}
+
+.toast {
+    background: @mg_popover; border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 16px; padding: 8px 16px; font-weight: 600;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+
+/* ---------------------------------------------------------------- sheets */
+.sheet-backdrop { background: rgba(0, 0, 0, 0.28); }
+.sheet {
+    background: rgba(40, 40, 44, 0.96); border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 14px; padding: 18px 20px 16px 20px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
+}
+.sheet-title { font-size: 14px; font-weight: 700; }
+.sheet-msg { color: @mg_secondary; font-size: 12px; }
+.sheet-entry {
+    background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 8px; min-height: 28px; box-shadow: none;
+}
+.sheet-entry:focus-within { border-color: @mg_accent; }
+.sheet-check label { color: @mg_secondary; font-size: 12px; }
+.sheet-btn {
+    min-height: 28px; padding: 0 16px; border-radius: 8px;
+    background: rgba(255, 255, 255, 0.12); border: none; box-shadow: none;
+}
+.sheet-btn:hover { background: rgba(255, 255, 255, 0.20); }
+.sheet-btn.default { background: @mg_accent; }
+.sheet-btn.default label { color: @mg_on_accent; font-weight: 700; }
+.sheet-btn.destructive { background: rgba(255, 69, 58, 0.30); }
+.sheet-btn.default.destructive { background: @mg_red; }
+.sheet-btn.default.destructive label { color: #ffffff; }
+
+/* ---------------------------------------------------------------- menus */
+popover.fm-popover > contents {
+    background: @mg_popover; border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 12px; padding: 5px;
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
+}
+.fm-menu { min-width: 190px; }
+.fm-menu-item {
+    min-height: 26px; padding: 0 10px; border-radius: 6px;
+    background: transparent; border: none; box-shadow: none;
+}
+.fm-menu-item:hover:not(:disabled), .fm-menu-item:focus:not(:disabled) { background: @mg_accent; outline: none; }
+.fm-menu-item:hover:not(:disabled) label, .fm-menu-item:focus:not(:disabled) label { color: @mg_on_accent; }
+.fm-menu-item:disabled label { color: @mg_dim; }
+.fm-menu-hint { color: @mg_dim; font-size: 11px; }
+.fm-menu-item:hover:not(:disabled) .fm-menu-hint, .fm-menu-item:focus:not(:disabled) .fm-menu-hint { color: @mg_on_accent; }
+.fm-menu-sep { min-height: 1px; margin: 4px 8px; background: rgba(255, 255, 255, 0.10); }
+.pop-check { color: @mg_accent; }
+
+.ops-box { padding: 6px; }
+.ops-empty { color: @mg_dim; padding: 10px; }
+.ops-bar trough { min-height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); }
+.ops-bar progress { min-height: 6px; border-radius: 3px; background: @mg_accent; }
+
+scrollbar { background: transparent; }
+scrollbar slider { min-width: 6px; min-height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.22); }
+scrollbar slider:hover { background: rgba(255, 255, 255, 0.40); }
+
+/* ------------------------------------------------------------ quick look */
+.ql-backdrop { background: rgba(0, 0, 0, 0.45); }
+.ql-card {
+    background: alpha(@mg_mantle, 0.94); border: 1px solid @mg_hairline; border-radius: 16px;
+    box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6);
+}
+.ql-head { padding: 14px 16px 10px 20px; border-bottom: 1px solid @mg_hairline; }
+.ql-title { font-size: 15px; font-weight: 700; }
+.ql-sub, .ql-foot, .ql-note { color: @mg_secondary; font-size: 12px; }
+.ql-foot { padding: 8px 20px 10px 20px; border-top: 1px solid @mg_hairline; }
+.ql-body { padding: 12px; }
+.ql-picture { border-radius: 8px; }
+.ql-text, .ql-text text { background: transparent; font-family: "MonoLisa", "JetBrains Mono", monospace; font-size: 12px; }
+.ql-close { min-width: 28px; min-height: 28px; border-radius: 14px; }
+
+/* ------------------------------------------------------------ app chooser */
+.chooser-scroll { border-radius: 8px; background: alpha(@mg_bg, 0.5); border: 1px solid @mg_hairline; }
+.chooser-list { background: transparent; padding: 4px; }
+.chooser-list row { padding: 5px 8px; border-radius: 8px; }
+.chooser-list row:hover { background: rgba(255, 255, 255, 0.07); }
+.chooser-list row:selected { background: rgba(255, 255, 255, 0.14); }
+.chooser-list row.header { background: transparent; }
+.chooser-head { color: @mg_dim; font-size: 11px; font-weight: 600; padding: 8px 8px 3px 8px; }
+.chooser-default { color: @mg_dim; font-size: 11px; }
+
+/* ------------------------------------------------------------ administrator */
+.admin-badge {
+    background: alpha(@mg_red, 0.22); border: 1px solid alpha(@mg_red, 0.55); border-radius: 8px;
+    padding: 2px 10px; font-size: 11px; font-weight: 700; color: @mg_red;
+}
+.fm-win.admin { border-top: 2px solid @mg_red; }

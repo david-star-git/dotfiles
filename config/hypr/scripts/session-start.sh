@@ -50,7 +50,7 @@ eww daemon >>"$log" 2>&1
 eww open bar >>"$log" 2>&1
 
 mkdir -p "$HOME/.cache/macglass"
-# Native Spotlight, Control Panel and Calendar stay resident (hidden) so they open instantly.
-for bin in macglass-spotlight macglass-control-panel macglass-calendar; do
+# Native Spotlight, Control Panel, Calendar and Files stay resident (hidden) so they open instantly.
+for bin in macglass-spotlight macglass-control-panel macglass-calendar macglass-files; do
     [ -x "$HOME/.local/bin/$bin" ] && "$HOME/.local/bin/$bin" preload >>"$HOME/.cache/macglass/${bin#macglass-}.log" 2>&1 &
 done
