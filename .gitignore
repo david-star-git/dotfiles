@@ -56,6 +56,10 @@ config/hypr/palette.conf
 config/librewolf/palette.css
 config/vesktop/themes/macglass.theme.css
 config/fastfetch/config.jsonc
+
+# Files
+config/gtk-3.0/bookmarks
+
 # start page data written at runtime
 config/macglass/startpage/bg.jpg
 config/macglass/startpage/events.js
