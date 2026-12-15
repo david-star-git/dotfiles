@@ -69,6 +69,7 @@ void fm_clear_children(GtkWidget *box);
 gboolean fm_file_is_archive(GFileInfo *info);
 gboolean fm_file_is_image(GFileInfo *info);
 gboolean fm_file_is_texty(GFileInfo *info);
+gboolean fm_launch_app(GAppInfo *app, GList *files, GError **err);
 void fm_toast(FmWindow *w, const char *text);
 
 /* A small popover menu of buttons, shown at x,y inside parent. Strings are
@@ -196,7 +197,7 @@ void fm_window_open_selection(FmWindow *w);
 
 /* ---- info.c (info pane details) */
 GtkWidget *fm_info_row(GtkWidget *box, const char *key, const char *value);
-void fm_info_single(GtkWidget *box, GFileInfo *info);
+void fm_info_single(FmWindow *win, GtkWidget *box, GFileInfo *info);
 
 /* ---- admin.c (elevated permissions) */
 gboolean fm_admin_mode(void);
@@ -204,6 +205,14 @@ void fm_admin_prepare(int *argc, char ***argv);
 void fm_admin_startup(void);
 void fm_admin_open(FmWindow *w, GFile *dir);
 void fm_admin_offer(FmWindow *w, GFile *dir, const char *message);
+
+/* ---- meta.c (photo metadata) */
+void fm_meta_show(FmWindow *w, GFileInfo *info);
+void fm_meta_strip(FmWindow *w, GList *files);
+gboolean fm_meta_can_strip(GList *infos);
+gboolean fm_meta_active(FmWindow *w);
+gboolean fm_meta_key(FmWindow *w, guint keyval);
+void fm_window_refresh_info(FmWindow *w);
 
 /* ---- chooser.c */
 typedef void (*FmAppChosenCb)(GAppInfo *app, gboolean always, gpointer data); /* app NULL: cancelled */

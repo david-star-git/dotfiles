@@ -13,6 +13,8 @@ typedef struct
     GMount *mount;
     gboolean bookmark; /* removable from the sidebar */
     gboolean trash;
+    gboolean fav;   /* a Favorites row: can be dragged to reorder */
+    char *furi;
     char *title;
 } Row;
 
@@ -40,6 +42,7 @@ static void row_free(gpointer data)
     g_clear_object(&r->volume);
     g_clear_object(&r->mount);
     g_free(r->title);
+    g_free(r->furi);
     g_free(r);
 }
 
@@ -326,6 +329,154 @@ static gboolean on_row_drop(GtkDropTarget *dt, const GValue *value, double x, do
     return TRUE;
 }
 
+static void schedule_rebuild(Side *s);
+
+/* ------------------------------------------------------- reorder favorites */
+static char *order_path(void)
+{
+    return g_build_filename(g_get_user_state_dir(), "macglass", "favorites-order", NULL);
+}
+
+static void save_order(GPtrArray *uris)
+{
+    char *path = order_path();
+    char *dir = g_path_get_dirname(path);
+    GString *out = g_string_new(NULL);
+
+    for (guint i = 0; i < uris->len; i++)
+    {
+        g_string_append_printf(out, "%s\n", (char *)g_ptr_array_index(uris, i));
+    }
+    g_mkdir_with_parents(dir, 0700);
+    g_file_set_contents(path, out->str, (gssize)out->len, NULL);
+    g_string_free(out, TRUE);
+    g_free(dir);
+    g_free(path);
+}
+
+#define FAV_PREFIX "macglass-fav:"
+
+static GdkContentProvider *on_fav_prepare(GtkDragSource *src, double x, double y, gpointer data)
+{
+    Row *r = data;
+    char *v = g_strconcat(FAV_PREFIX, r->furi, NULL);
+    GValue val = G_VALUE_INIT;
+
+    g_value_init(&val, G_TYPE_STRING);
+    g_value_take_string(&val, v);
+    GdkContentProvider *cp = gdk_content_provider_new_for_value(&val);
+
+    g_value_unset(&val);
+    return cp;
+}
+
+static void on_fav_drag_begin(GtkDragSource *src, GdkDrag *drag, gpointer data)
+{
+    Row *r = data;
+    GdkPaintable *p = gtk_widget_paintable_new(r->w);
+
+    gtk_drag_source_set_icon(src, p, 0, 0);
+    g_object_unref(p);
+}
+
+static const char *fav_value(GtkDropTarget *dt)
+{
+    const GValue *v = gtk_drop_target_get_value(dt);
+
+    if (v != NULL && G_VALUE_HOLDS_STRING(v) && g_value_get_string(v) != NULL &&
+        g_str_has_prefix(g_value_get_string(v), FAV_PREFIX))
+    {
+        return g_value_get_string(v) + strlen(FAV_PREFIX);
+    }
+    return NULL;
+}
+
+static void clear_drop_marks(GtkWidget *w)
+{
+    gtk_widget_remove_css_class(w, "drop-before");
+    gtk_widget_remove_css_class(w, "drop-after");
+}
+
+static GdkDragAction on_fav_motion(GtkDropTarget *dt, double x, double y, gpointer data)
+{
+    Row *r = data;
+    const char *uri = fav_value(dt);
+
+    clear_drop_marks(r->w);
+    if (uri == NULL || strcmp(uri, r->furi) == 0)
+    {
+        return 0;
+    }
+    gtk_widget_add_css_class(r->w, y < gtk_widget_get_height(r->w) / 2.0 ? "drop-before" : "drop-after");
+    return GDK_ACTION_MOVE;
+}
+
+static void on_fav_leave(GtkDropTarget *dt, gpointer data)
+{
+    clear_drop_marks(((Row *)data)->w);
+}
+
+static gboolean on_fav_drop(GtkDropTarget *dt, const GValue *value, double x, double y, gpointer data)
+{
+    Row *r = data;
+    Side *s = g_object_get_data(G_OBJECT(r->w), "fm-side");
+    const char *moved = NULL;
+
+    clear_drop_marks(r->w);
+    if (G_VALUE_HOLDS_STRING(value) && g_value_get_string(value) != NULL &&
+        g_str_has_prefix(g_value_get_string(value), FAV_PREFIX))
+    {
+        moved = g_value_get_string(value) + strlen(FAV_PREFIX);
+    }
+    if (moved == NULL || s == NULL || strcmp(moved, r->furi) == 0)
+    {
+        return FALSE;
+    }
+    gboolean before = y < gtk_widget_get_height(r->w) / 2.0;
+    GPtrArray *order = g_ptr_array_new_with_free_func(g_free);
+
+    for (guint i = 0; i < s->rows->len; i++)
+    {
+        Row *o = g_ptr_array_index(s->rows, i);
+
+        if (!o->fav || strcmp(o->furi, moved) == 0)
+        {
+            continue;
+        }
+        if (o == r && before)
+        {
+            g_ptr_array_add(order, g_strdup(moved));
+        }
+        g_ptr_array_add(order, g_strdup(o->furi));
+        if (o == r && !before)
+        {
+            g_ptr_array_add(order, g_strdup(moved));
+        }
+    }
+    save_order(order);
+    g_ptr_array_free(order, TRUE);
+    schedule_rebuild(s); /* not now: this widget is still in its own signal handler */
+    return TRUE;
+}
+
+static void setup_fav_dnd(Row *r)
+{
+    GtkDragSource *src = gtk_drag_source_new();
+
+    gtk_drag_source_set_actions(src, GDK_ACTION_MOVE);
+    g_signal_connect(src, "prepare", G_CALLBACK(on_fav_prepare), r);
+    g_signal_connect(src, "drag-begin", G_CALLBACK(on_fav_drag_begin), r);
+    gtk_widget_add_controller(r->w, GTK_EVENT_CONTROLLER(src));
+
+    GtkDropTarget *dt = gtk_drop_target_new(G_TYPE_STRING, GDK_ACTION_MOVE);
+
+    gtk_drop_target_set_preload(dt, TRUE);
+    g_signal_connect(dt, "motion", G_CALLBACK(on_fav_motion), r);
+    g_signal_connect(dt, "leave", G_CALLBACK(on_fav_leave), r);
+    g_signal_connect(dt, "drop", G_CALLBACK(on_fav_drop), r);
+    gtk_widget_add_controller(r->w, GTK_EVENT_CONTROLLER(dt));
+}
+
 static GtkWidget *make_row(Side *s, const char *glyph, const char *title, GFile *file)
 {
     Row *r = g_new0(Row, 1);
@@ -465,15 +616,50 @@ static gboolean device_wanted_mount(GMount *m)
     return ok;
 }
 
+typedef struct
+{
+    const char *glyph;
+    char *title;
+    GFile *file;
+    char *uri;
+    gboolean bookmark;
+    gboolean used;
+} Fav;
+
+static void fav_free(gpointer p)
+{
+    Fav *f = p;
+
+    g_free(f->title);
+    g_free(f->uri);
+    g_clear_object(&f->file);
+    g_free(f);
+}
+
+static void fav_add(GPtrArray *a, const char *glyph, const char *title, GFile *file, gboolean bookmark)
+{
+    Fav *f = g_new0(Fav, 1);
+
+    f->glyph = glyph;
+    f->title = g_strdup(title);
+    f->file = g_object_ref(file);
+    f->uri = g_file_get_uri(file);
+    f->bookmark = bookmark;
+    g_ptr_array_add(a, f);
+}
+
 static void rebuild_sidebar(Side *s)
 {
     fm_clear_children(s->box);
     g_ptr_array_set_size(s->rows, 0);
 
     add_header(s, "Favorites");
+
+    /* collect every favorite first, so the saved order can be applied */
+    GPtrArray *favs = g_ptr_array_new_with_free_func(fav_free);
     GFile *home = g_file_new_for_path(g_get_home_dir());
 
-    make_row(s, "\U000f02dc", "Home", home);
+    fav_add(favs, "\U000f02dc", "Home", home, FALSE);
     g_object_unref(home);
 
     static const GUserDirectory dirs[] = {
@@ -492,7 +678,7 @@ static void rebuild_sidebar(Side *s)
         GFile *f = g_file_new_for_path(p);
         char *base = g_file_get_basename(f);
 
-        make_row(s, glyph_for_dir(dirs[i]), base, f);
+        fav_add(favs, glyph_for_dir(dirs[i]), base, f, FALSE);
         g_free(base);
         g_object_unref(f);
     }
@@ -515,9 +701,8 @@ static void rebuild_sidebar(Side *s)
             char *uri = sp != NULL ? g_strndup(lines[i], (gsize)(sp - lines[i])) : g_strdup(lines[i]);
             GFile *f = g_file_new_for_uri(uri);
             char *label = sp != NULL ? g_strdup(sp + 1) : g_file_get_basename(f);
-            GtkWidget *w = make_row(s, MG_G_FOLDER, label, f);
 
-            ((Row *)g_object_get_data(G_OBJECT(w), "fm-row"))->bookmark = TRUE;
+            fav_add(favs, MG_G_FOLDER, label, f, TRUE);
             g_free(label);
             g_object_unref(f);
             g_free(uri);
@@ -526,6 +711,56 @@ static void rebuild_sidebar(Side *s)
         g_free(text);
     }
     g_free(bpath);
+
+    /* saved order first, anything new keeps its default place after those */
+    char *opath = order_path();
+    char *otext = NULL;
+    GPtrArray *sorted = g_ptr_array_new();
+
+    if (g_file_get_contents(opath, &otext, NULL, NULL))
+    {
+        char **ol = g_strsplit(otext, "\n", -1);
+
+        for (int i = 0; ol[i] != NULL; i++)
+        {
+            for (guint k = 0; k < favs->len; k++)
+            {
+                Fav *fv = g_ptr_array_index(favs, k);
+
+                if (!fv->used && strcmp(fv->uri, ol[i]) == 0)
+                {
+                    fv->used = TRUE;
+                    g_ptr_array_add(sorted, fv);
+                    break;
+                }
+            }
+        }
+        g_strfreev(ol);
+        g_free(otext);
+    }
+    g_free(opath);
+    for (guint k = 0; k < favs->len; k++)
+    {
+        Fav *fv = g_ptr_array_index(favs, k);
+
+        if (!fv->used)
+        {
+            g_ptr_array_add(sorted, fv);
+        }
+    }
+    for (guint k = 0; k < sorted->len; k++)
+    {
+        Fav *fv = g_ptr_array_index(sorted, k);
+        GtkWidget *w = make_row(s, fv->glyph, fv->title, fv->file);
+        Row *r = g_object_get_data(G_OBJECT(w), "fm-row");
+
+        r->bookmark = fv->bookmark;
+        r->fav = TRUE;
+        r->furi = g_strdup(fv->uri);
+        setup_fav_dnd(r);
+    }
+    g_ptr_array_free(sorted, TRUE);
+    g_ptr_array_free(favs, TRUE);
 
     add_header(s, "Devices");
     GFile *rootf = g_file_new_for_path("/");
@@ -618,11 +853,10 @@ void fm_sidebar_set_current(GtkWidget *sidebar, GFile *dir)
     {
         Row *r = g_ptr_array_index(s->rows, i);
 
-        gtk_widget_remove_css_class(r->w, "active");
-        if (r->file != NULL && dir != NULL && g_file_equal(r->file, dir))
+        gtk_widget_remove_css_class(r->w, "active"); /* every row, or old highlights stay */
+        if (best == NULL && r->file != NULL && dir != NULL && g_file_equal(r->file, dir))
         {
             best = r;
-            break;
         }
     }
     if (best != NULL)

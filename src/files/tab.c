@@ -1155,6 +1155,11 @@ void fm_tab_free(FmTab *t)
     {
         g_source_remove(t->git_timer);
     }
+    if (t->filter != NULL)
+    {
+        /* models may still refilter once after the tab is gone */
+        gtk_custom_filter_set_filter_func(t->filter, NULL, NULL, NULL);
+    }
     fm_git_free(t->git);
     g_list_free_full(t->select_after, g_object_unref);
     g_ptr_array_free(t->history, TRUE);

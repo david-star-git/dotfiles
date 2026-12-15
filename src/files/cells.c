@@ -44,28 +44,27 @@ GtkWidget *fm_name_cell_new(gboolean big)
     c->label = gtk_label_new("");
     c->badge = gtk_label_new("");
     gtk_widget_add_css_class(box, big ? "cell-big" : "cell-row");
-    gtk_widget_add_css_class(c->badge, "git-badge");
+    gtk_widget_add_css_class(c->badge, "git-tag");
     gtk_widget_set_visible(c->badge, FALSE);
     gtk_widget_add_css_class(c->image, "file-icon");
 
     if (big)
     {
-        GtkWidget *overlay = gtk_overlay_new();
+        GtkWidget *name_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 3);
 
         gtk_widget_set_halign(c->image, GTK_ALIGN_CENTER);
-        gtk_overlay_set_child(GTK_OVERLAY(overlay), c->image);
-        gtk_widget_set_halign(c->badge, GTK_ALIGN_END);
-        gtk_widget_set_valign(c->badge, GTK_ALIGN_END);
-        gtk_overlay_add_overlay(GTK_OVERLAY(overlay), c->badge);
-        gtk_widget_set_halign(overlay, GTK_ALIGN_CENTER);
-        gtk_box_append(GTK_BOX(box), overlay);
+        gtk_box_append(GTK_BOX(box), c->image);
         gtk_label_set_wrap(GTK_LABEL(c->label), TRUE);
         gtk_label_set_wrap_mode(GTK_LABEL(c->label), PANGO_WRAP_WORD_CHAR);
         gtk_label_set_lines(GTK_LABEL(c->label), 2);
         gtk_label_set_ellipsize(GTK_LABEL(c->label), PANGO_ELLIPSIZE_MIDDLE);
         gtk_label_set_justify(GTK_LABEL(c->label), GTK_JUSTIFY_CENTER);
         gtk_label_set_max_width_chars(GTK_LABEL(c->label), 14);
-        gtk_box_append(GTK_BOX(box), c->label);
+        gtk_widget_set_valign(c->badge, GTK_ALIGN_END);
+        gtk_widget_set_halign(name_box, GTK_ALIGN_CENTER);
+        gtk_box_append(GTK_BOX(name_box), c->label);
+        gtk_box_append(GTK_BOX(box), name_box);
+        /* icon cells are only as wide as the icon: the tag lives inside the name label (see update_badge) */
     }
     else
     {
@@ -94,22 +93,55 @@ static void update_badge(Cell *c)
 {
     const char *text;
     const char *css;
+    gboolean has;
 
     if (c->badge_css != NULL)
     {
         gtk_widget_remove_css_class(c->badge, c->badge_css);
         c->badge_css = NULL;
     }
-    if (c->info != NULL && c->git != NULL && fm_git_badge(c->git, c->info, &text, &css))
+    if (c->info == NULL)
     {
-        gtk_label_set_text(GTK_LABEL(c->badge), text);
+        return;
+    }
+    has = c->git != NULL && fm_git_badge(c->git, c->info, &text, &css);
+    if (has)
+    {
         gtk_widget_add_css_class(c->badge, css);
         c->badge_css = css;
-        gtk_widget_set_visible(c->badge, TRUE);
+    }
+    if (!c->big)
+    {
+        if (has)
+        {
+            char *tag = g_strdup_printf("[%s]", text);
+
+            gtk_label_set_text(GTK_LABEL(c->badge), tag);
+            g_free(tag);
+        }
+        gtk_widget_set_visible(c->badge, has);
+        return;
+    }
+    /* big cell: same colored tag, but as markup at the end of the name */
+    const char *name = g_file_info_get_display_name(c->info);
+
+    if (has)
+    {
+        GdkRGBA col;
+        char *esc = g_markup_escape_text(name, -1);
+        char *markup;
+
+        gtk_widget_get_color(c->badge, &col);
+        markup = g_strdup_printf("%s <span foreground=\"#%02x%02x%02x\" weight=\"bold\">[%s]</span>", esc,
+                                 (guint)(col.red * 255.0f + 0.5f), (guint)(col.green * 255.0f + 0.5f),
+                                 (guint)(col.blue * 255.0f + 0.5f), text);
+        gtk_label_set_markup(GTK_LABEL(c->label), markup);
+        g_free(markup);
+        g_free(esc);
     }
     else
     {
-        gtk_widget_set_visible(c->badge, FALSE);
+        gtk_label_set_text(GTK_LABEL(c->label), name);
     }
 }
 

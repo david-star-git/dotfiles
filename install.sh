@@ -723,8 +723,8 @@ install_native() {
         wl-clipboard cliphist playerctl fd curl \
         gvfs gvfs-mtp gvfs-smb udisks2 xdg-utils shared-mime-info
     # Thumbnails and archives for Files. Optional: Files still works without them.
-    pacman_install ffmpegthumbnailer poppler libarchive perl-image-exiftool git 2>/dev/null \
-        || warn "Some optional Files helpers were not installed (video/RAW thumbnails, archives)"
+    pacman_install ffmpegthumbnailer poppler libarchive perl-image-exiftool git qpdf python ffmpeg 2>/dev/null \
+        || warn "Some optional Files helpers were not installed (video/RAW thumbnails, archives, metadata removal)"
 
     info "Generating palette outputs..."
     gen_palette

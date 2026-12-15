@@ -810,7 +810,7 @@ static void rebuild(void)
 
         if (cmd[0] != '\0')
         {
-            g_ptr_array_add(S.items, item_new(KIND_CMD, cmd, "Run in shell", cmd));
+            g_ptr_array_add(S.items, item_new(KIND_CMD, cmd, "Run in kitty (Ctrl+Return: in the background)", cmd));
         }
     }
     else if (S.scope == SCOPE_ALL && ex_web_keyword(qraw, &web_title, &web_hint, &web_url))
@@ -957,11 +957,12 @@ static void activate_index(int idx, gboolean in_terminal)
     case KIND_CMD:
         if (in_terminal)
         {
-            mg_spawn("kitty", "-e", "sh", "-c", it->payload, NULL);
+            mg_spawn("sh", "-c", it->payload, NULL); /* Ctrl+Return: quietly in the background */
         }
         else
         {
-            mg_spawn("sh", "-c", it->payload, NULL);
+            /* Return: a plain kitty window runs it and stays open as a shell afterwards */
+            mg_spawn("kitty", "sh", "-c", "eval \"$1\"; exec \"${SHELL:-sh}\"", "sh", it->payload, NULL);
         }
         break;
     }

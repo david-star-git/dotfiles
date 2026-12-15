@@ -1,6 +1,7 @@
 /* util.c : small helpers shared by the Files modules. */
 #include "fm.h"
 
+#include <gio/gdesktopappinfo.h>
 #include <string.h>
 
 char *fm_format_size(gint64 bytes)
@@ -387,4 +388,121 @@ void fm_menu_popup(GtkWidget *parent, double x, double y, const FmMenuItem *item
     gtk_popover_popup(GTK_POPOVER(pop));
     /* keyboard: focus the first entry so the arrow keys work */
     gtk_widget_child_focus(menu, GTK_DIR_TAB_FORWARD);
+}
+
+/* ------------------------------------------------------------ launching apps */
+static char *file_arg(GFile *f)
+{
+    char *p = g_file_get_path(f);
+
+    return p != NULL ? p : g_file_get_uri(f);
+}
+
+/* Replace the Desktop Entry field codes in one Exec token. FILES are the
+ * arguments. Returns a list of tokens (a %F or %U token can expand to many). */
+static void expand_token(GPtrArray *out, const char *tok, GList *files, const char *name)
+{
+    if (strcmp(tok, "%F") == 0 || strcmp(tok, "%U") == 0)
+    {
+        for (GList *l = files; l != NULL; l = l->next)
+        {
+            g_ptr_array_add(out, file_arg(l->data));
+        }
+        return;
+    }
+    GString *s = g_string_new(NULL);
+
+    for (const char *p = tok; *p != '\0'; p++)
+    {
+        if (p[0] != '%' || p[1] == '\0')
+        {
+            g_string_append_c(s, *p);
+            continue;
+        }
+        p++;
+        switch (*p)
+        {
+        case '%':
+            g_string_append_c(s, '%');
+            break;
+        case 'f':
+        case 'u':
+            if (files != NULL)
+            {
+                char *a = file_arg(files->data);
+
+                g_string_append(s, a);
+                g_free(a);
+            }
+            break;
+        case 'c':
+            g_string_append(s, name != NULL ? name : "");
+            break;
+        default:
+            break; /* %i %k %F %U inside a word and the deprecated codes: dropped */
+        }
+    }
+    if (s->len > 0)
+    {
+        g_ptr_array_add(out, g_string_free(s, FALSE));
+    }
+    else
+    {
+        g_string_free(s, TRUE);
+    }
+}
+
+/* Launch APP with FILES. GIO can only start "Terminal=true" apps (nvim, htop)
+ * through a short list of terminals that does not include kitty, so those are
+ * started in kitty here. */
+gboolean fm_launch_app(GAppInfo *app, GList *files, GError **err)
+{
+    if (G_IS_DESKTOP_APP_INFO(app) && g_desktop_app_info_get_boolean(G_DESKTOP_APP_INFO(app), "Terminal"))
+    {
+        const char *cmd = g_app_info_get_commandline(app);
+        int argc = 0;
+        char **argv = NULL;
+
+        if (cmd == NULL || !g_shell_parse_argv(cmd, &argc, &argv, err))
+        {
+            return FALSE;
+        }
+        GPtrArray *a = g_ptr_array_new_with_free_func(g_free);
+
+        g_ptr_array_add(a, g_strdup("kitty"));
+        if (files != NULL)
+        {
+            GFile *parent = g_file_get_parent(files->data);
+            char *dir = parent != NULL ? g_file_get_path(parent) : NULL;
+
+            if (dir != NULL)
+            {
+                g_ptr_array_add(a, g_strdup("--directory"));
+                g_ptr_array_add(a, dir);
+            }
+            g_clear_object(&parent);
+        }
+        g_ptr_array_add(a, g_strdup("-e"));
+        guint before = a->len;
+
+        for (int i = 0; i < argc; i++)
+        {
+            expand_token(a, argv[i], files, g_app_info_get_display_name(app));
+        }
+        g_strfreev(argv);
+        g_ptr_array_add(a, NULL);
+        gboolean ok = a->len > before + 1 &&
+                      g_spawn_async(NULL, (char **)a->pdata, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL |
+                                                                       G_SPAWN_STDERR_TO_DEV_NULL,
+                                    NULL, NULL, NULL, err);
+
+        g_ptr_array_free(a, TRUE);
+        return ok;
+    }
+    GdkDisplay *disp = gdk_display_get_default();
+    GAppLaunchContext *ctx = G_APP_LAUNCH_CONTEXT(gdk_display_get_app_launch_context(disp));
+    gboolean ok = g_app_info_launch(app, files, ctx, err);
+
+    g_object_unref(ctx);
+    return ok;
 }

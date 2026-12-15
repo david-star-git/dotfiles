@@ -282,6 +282,10 @@ static void on_cols_destroy(gpointer data)
     {
         Pane *p = g_ptr_array_index(c->panes, i);
 
+        if (p->filter != NULL)
+        {
+            gtk_custom_filter_set_filter_func(p->filter, NULL, NULL, NULL);
+        }
         g_clear_object(&p->dir);
         g_free(p);
     }

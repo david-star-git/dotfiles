@@ -81,6 +81,7 @@ typedef struct
 {
     FmWindow *w;
     GtkWidget *backdrop;
+    GtkWidget *default_btn;
     GtkWidget *entry;
     GtkWidget *check;
     FmSheetCb cb;
@@ -125,6 +126,18 @@ static void on_sheet_button(GtkButton *b, gpointer data)
     sheet_finish(s, idx);
 }
 
+static void on_sheet_map(GtkWidget *back, gpointer data)
+{
+    /* focus has to be inside the sheet for Escape/Return to reach it */
+    Sheet *s = data;
+    GtkWidget *f = s->entry != NULL ? s->entry : s->default_btn;
+
+    if (f != NULL)
+    {
+        gtk_widget_grab_focus(f);
+    }
+}
+
 static gboolean on_sheet_key(GtkEventControllerKey *c, guint keyval, guint code,
                              GdkModifierType m, gpointer data)
 {
@@ -149,13 +162,17 @@ void fm_sheet(FmWindow *w, const char *title, const char *message, const char *e
 {
     Sheet *s = g_new0(Sheet, 1);
     GtkWidget *card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
-    GtkWidget *back = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    /* an overlay, not a box: a box would stretch the centered card to the full window width */
+    GtkWidget *back = gtk_overlay_new();
+    GtkWidget *dim = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 
     s->w = w;
     s->cb = cb;
     s->data = data;
     s->backdrop = back;
-    gtk_widget_add_css_class(back, "sheet-backdrop");
+    gtk_widget_add_css_class(dim, "sheet-backdrop");
+    gtk_overlay_set_child(GTK_OVERLAY(back), dim);
+    gtk_widget_add_css_class(back, "sheet-root");
     gtk_widget_set_halign(back, GTK_ALIGN_FILL);
     gtk_widget_set_valign(back, GTK_ALIGN_FILL);
     gtk_widget_add_css_class(card, "sheet");
@@ -175,7 +192,9 @@ void fm_sheet(FmWindow *w, const char *title, const char *message, const char *e
 
         gtk_widget_add_css_class(m, "sheet-msg");
         gtk_label_set_wrap(GTK_LABEL(m), TRUE);
-        gtk_label_set_max_width_chars(GTK_LABEL(m), 48);
+        gtk_label_set_width_chars(GTK_LABEL(m), 46);
+        gtk_label_set_max_width_chars(GTK_LABEL(m), 52);
+        gtk_label_set_xalign(GTK_LABEL(m), 0.0f);
         gtk_label_set_selectable(GTK_LABEL(m), FALSE);
         gtk_box_append(GTK_BOX(card), m);
     }
@@ -218,13 +237,15 @@ void fm_sheet(FmWindow *w, const char *title, const char *message, const char *e
         gtk_widget_add_css_class(default_btn, "default");
     }
     gtk_box_append(GTK_BOX(card), row);
-    gtk_box_append(GTK_BOX(back), card);
+    gtk_overlay_add_overlay(GTK_OVERLAY(back), card);
 
     GtkEventController *kc = gtk_event_controller_key_new();
 
     gtk_event_controller_set_propagation_phase(kc, GTK_PHASE_CAPTURE);
     g_signal_connect(kc, "key-pressed", G_CALLBACK(on_sheet_key), s);
     gtk_widget_add_controller(back, kc);
+    s->default_btn = default_btn;
+    g_signal_connect(back, "map", G_CALLBACK(on_sheet_map), s);
     gtk_overlay_add_overlay(GTK_OVERLAY(w->overlay), back);
     if (s->entry != NULL)
     {
@@ -515,7 +536,18 @@ static void on_tab_click(GtkGestureClick *g, int n, double x, double y, gpointer
     FmTab *t = data;
     FmWindow *w = fm_tab_window(t);
     guint button = gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(g));
+    GtkWidget *box = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(g));
+    GtkWidget *hit = gtk_widget_pick(box, x, y, GTK_PICK_DEFAULT);
 
+    /* a press on the close button belongs to the button: selecting the tab here
+     * would rebuild the strip and destroy the button before it can click */
+    for (GtkWidget *p = hit; p != NULL && p != box; p = gtk_widget_get_parent(p))
+    {
+        if (GTK_IS_BUTTON(p))
+        {
+            return;
+        }
+    }
     if (button == GDK_BUTTON_MIDDLE)
     {
         close_tab(w, t);
@@ -851,6 +883,11 @@ void fm_window_selection_changed(FmWindow *w, FmTab *t)
 /* ------------------------------------------------------------ info pane */
 #define info_row fm_info_row
 
+void fm_window_refresh_info(FmWindow *w)
+{
+    update_info_pane(w);
+}
+
 static void update_info_pane(FmWindow *w)
 {
     if (!fm_prefs()->info_pane || w->cur == NULL)
@@ -869,7 +906,7 @@ static void update_info_pane(FmWindow *w)
     }
     if (ns == 1)
     {
-        fm_info_single(w->info_box, sel->data);
+        fm_info_single(w, w->info_box, sel->data);
     }
     else if (ns > 1)
     {
@@ -920,19 +957,37 @@ static void update_info_pane(FmWindow *w)
 /* ----------------------------------------------------------- activation */
 static void launch_default(FmWindow *w, GFile *f)
 {
-    char *uri = g_file_get_uri(f);
     GError *err = NULL;
+    GFileInfo *fi = g_file_query_info(f, "standard::content-type", G_FILE_QUERY_INFO_NONE, NULL, NULL);
+    const char *ct = fi != NULL ? g_file_info_get_content_type(fi) : NULL;
+    GAppInfo *app = ct != NULL ? g_app_info_get_default_for_type(ct, FALSE) : NULL;
+    gboolean ok;
 
-    if (!g_app_info_launch_default_for_uri(uri, NULL, &err))
+    if (app != NULL)
     {
-        char *msg = g_strdup_printf("No app can open this file%s%s", err != NULL ? ": " : "",
+        GList *one = g_list_append(NULL, f);
+
+        ok = fm_launch_app(app, one, &err);
+        g_list_free(one);
+        g_object_unref(app);
+    }
+    else
+    {
+        char *uri = g_file_get_uri(f);
+
+        ok = g_app_info_launch_default_for_uri(uri, NULL, &err);
+        g_free(uri);
+    }
+    if (!ok)
+    {
+        char *msg = g_strdup_printf("Could not open this file%s%s", err != NULL ? ": " : "",
                                     err != NULL ? err->message : "");
 
         fm_toast(w, msg);
         g_free(msg);
         g_clear_error(&err);
     }
-    g_free(uri);
+    g_clear_object(&fi);
 }
 
 void fm_window_activate_info(FmWindow *w, FmTab *t, GFileInfo *info, gboolean new_tab)
@@ -1244,6 +1299,9 @@ static void cmd_toggle_hidden(gpointer d)
 static void cmd_bulk_rename(gpointer d);
 static void cmd_extract(gpointer d);
 static void cmd_compress(gpointer d);
+static void prime_ctx(FmWindow *w);
+static void cmd_meta_show(gpointer d);
+static void cmd_meta_strip(gpointer d);
 
 typedef struct
 {
@@ -1254,16 +1312,13 @@ typedef struct
 static void cmd_open_with(gpointer d)
 {
     OpenWith *ow = d;
-    GdkDisplay *disp = gdk_display_get_default();
-    GAppLaunchContext *ctx = G_APP_LAUNCH_CONTEXT(gdk_display_get_app_launch_context(disp));
     GError *err = NULL;
 
-    if (!g_app_info_launch(ow->app, ow->w->ctx_files, ctx, &err))
+    if (!fm_launch_app(ow->app, ow->w->ctx_files, &err))
     {
         fm_toast(ow->w, err != NULL ? err->message : "Could not launch");
         g_clear_error(&err);
     }
-    g_object_unref(ctx);
 }
 
 typedef struct
@@ -1279,11 +1334,9 @@ static void on_other_app_chosen(GAppInfo *app, gboolean always, gpointer data)
 
     if (app != NULL)
     {
-        GdkDisplay *disp = gdk_display_get_default();
-        GAppLaunchContext *ctx = G_APP_LAUNCH_CONTEXT(gdk_display_get_app_launch_context(disp));
         GError *err = NULL;
 
-        if (!g_app_info_launch(app, rq->files, ctx, &err))
+        if (!fm_launch_app(app, rq->files, &err))
         {
             fm_toast(rq->w, err != NULL ? err->message : "Could not launch");
             g_clear_error(&err);
@@ -1296,7 +1349,6 @@ static void on_other_app_chosen(GAppInfo *app, gboolean always, gpointer data)
             }
             g_clear_error(&err);
         }
-        g_object_unref(ctx);
     }
     g_list_free_full(rq->files, g_object_unref);
     g_free(rq->content_type);
@@ -1404,6 +1456,16 @@ void fm_window_context_menu(FmWindow *w, FmTab *t, GtkWidget *anchor, double x, 
             }
             items[n++] = (FmMenuItem){ .label = "Compress...", .cb = cmd_compress, .data = w,
                                        .separator = !(one && fm_file_is_archive(first)) };
+            if (one && !dir)
+            {
+                items[n++] = (FmMenuItem){ .label = "Show Metadata...", .cb = cmd_meta_show, .data = w,
+                                           .separator = TRUE };
+            }
+            if (fm_meta_can_strip(w->ctx_infos))
+            {
+                items[n++] = (FmMenuItem){ .label = "Remove Metadata...", .cb = cmd_meta_strip, .data = w,
+                                           .separator = !(one && !dir) };
+            }
             items[n++] = (FmMenuItem){ .label = "Open in Terminal (tmux)", .cb = cmd_terminal_tmux, .data = w, .separator = TRUE };
             items[n++] = (FmMenuItem){ .label = "Open in Terminal", .cb = cmd_terminal, .data = w };
             if (!fm_admin_mode() && dir)
@@ -1500,6 +1562,23 @@ static void cmd_compress(gpointer d)
     fm_archive_compress(w, w->ctx_files);
 }
 
+static void cmd_meta_show(gpointer d)
+{
+    FmWindow *w = d;
+
+    if (w->ctx_infos != NULL)
+    {
+        fm_meta_show(w, w->ctx_infos->data);
+    }
+}
+
+static void cmd_meta_strip(gpointer d)
+{
+    FmWindow *w = d;
+
+    fm_meta_strip(w, w->ctx_files);
+}
+
 /* -------------------------------------------------------------- keyboard */
 static void do_new_folder(FmWindow *w)
 {
@@ -1553,6 +1632,21 @@ static gboolean focus_in_popover(FmWindow *w)
     return f != NULL && gtk_widget_get_ancestor(f, GTK_TYPE_POPOVER) != NULL;
 }
 
+static gboolean focus_in_sheet(FmWindow *w)
+{
+    GtkWidget *f = gtk_window_get_focus(GTK_WINDOW(w->win));
+
+    while (f != NULL)
+    {
+        if (gtk_widget_has_css_class(f, "sheet-root"))
+        {
+            return TRUE;
+        }
+        f = gtk_widget_get_parent(f);
+    }
+    return FALSE;
+}
+
 static gboolean on_window_key(GtkEventControllerKey *c, guint keyval, guint code,
                               GdkModifierType m, gpointer data)
 {
@@ -1562,9 +1656,13 @@ static gboolean on_window_key(GtkEventControllerKey *c, guint keyval, guint code
     gboolean alt = (m & GDK_ALT_MASK) != 0;
     gboolean editing = focus_in_editable(w);
 
-    if (w->cur == NULL || focus_in_popover(w))
+    if (w->cur == NULL || focus_in_popover(w) || focus_in_sheet(w))
     {
         return FALSE;
+    }
+    if (fm_meta_active(w))
+    {
+        return fm_meta_key(w, keyval);
     }
     if (fm_quicklook_active(w))
     {

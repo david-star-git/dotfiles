@@ -176,7 +176,7 @@ static char *duration_text(double secs)
 static void on_exif(Ctx *c, const char *out, gpointer data)
 {
     static const char *const labels[] = { "Camera", "Lens", "ISO", "Aperture", "Shutter", "Focal length",
-                                          "Taken", "Dimensions" };
+                                          "Taken", "Dimensions", "Software", "Artist", "Copyright", "GPS" };
     char **f = g_strsplit(out, "\t", -1);
     guint n = g_strv_length(f);
 
@@ -364,7 +364,18 @@ static void on_exist_count(GObject *src, GAsyncResult *res, gpointer data)
 }
 
 /* ------------------------------------------------------------ main entry */
-void fm_info_single(GtkWidget *box, GFileInfo *info)
+static void on_all_meta(GtkButton *b, gpointer data)
+{
+    Ctx *c = data;
+    FmWindow *w = g_object_get_data(G_OBJECT(b), "fm-window");
+
+    if (c->box != NULL && w != NULL)
+    {
+        fm_meta_show(w, c->info);
+    }
+}
+
+void fm_info_single(FmWindow *win, GtkWidget *box, GFileInfo *info)
 {
     GFile *f = fm_info_file(info);
     char *path = f != NULL ? g_file_get_path(f) : NULL;
@@ -468,8 +479,19 @@ void fm_info_single(GtkWidget *box, GFileInfo *info)
         }
         if (image || raw)
         {
+            char *et = g_find_program_in_path("exiftool");
+
+            if (et == NULL)
+            {
+                fm_info_row(extra, "Camera data", "Install perl-image-exiftool to see it");
+            }
+            g_free(et);
+        }
+        if (image || raw)
+        {
             const char *argv[] = { "exiftool", "-T", "-Model", "-LensModel", "-ISO", "-FNumber", "-ExposureTime",
-                                   "-FocalLength", "-DateTimeOriginal", "-ImageSize", path, NULL };
+                                   "-FocalLength", "-DateTimeOriginal", "-ImageSize", "-Software", "-Artist", "-Copyright",
+                                   "-GPSPosition", path, NULL };
 
             run_job(c, argv, on_exif, NULL);
         }
@@ -482,6 +504,17 @@ void fm_info_single(GtkWidget *box, GFileInfo *info)
             run_job(c, argv, on_probe, NULL);
         }
         c->thumb = fm_thumb_get(info, 256, on_thumb, c);
+        if (image || raw)
+        {
+            GtkWidget *btn = gtk_button_new_with_label("All metadata...");
+
+            gtk_widget_add_css_class(btn, "info-btn");
+            gtk_widget_set_halign(btn, GTK_ALIGN_START);
+            gtk_widget_set_margin_top(btn, 4);
+            g_object_set_data(G_OBJECT(btn), "fm-window", win);
+            g_signal_connect(btn, "clicked", G_CALLBACK(on_all_meta), c);
+            gtk_box_append(GTK_BOX(box), btn);
+        }
     }
     g_free(kind);
     g_free(size);

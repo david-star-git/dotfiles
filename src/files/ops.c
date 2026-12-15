@@ -55,6 +55,10 @@ typedef struct Job
 
     GList *res_src; /* GFile* of what completed */
     GList *res_dst;
+    GList *u_src; /* what undo has to touch: new files only, never merged folders */
+    GList *u_dst;
+    int in_merge;       /* worker thread: depth inside folders merged into existing ones */
+    gboolean did_merge; /* worker thread: the current top level item was merged */
     GList *unsupported; /* GFile* that cannot be trashed */
     char *first_error;
     guint n_errors;
@@ -364,7 +368,7 @@ static gboolean conflict_idle(gpointer data)
 {
     ConflictReq *r = data;
     FmWindow *w = alive_window(r->win);
-    static const char *const btns[] = { "Skip", "Replace", "Keep Both", NULL };
+    static const char *const btns[] = { "Skip", "Replace", "Rename", NULL };
 
     if (w == NULL)
     {
@@ -412,12 +416,16 @@ static Answer ask_conflict(Job *j, GFile *src, GFile *dst)
     }
     ConflictReq *r = g_new0(ConflictReq, 1);
     char *name = g_file_get_basename(dst);
+    GFile *parent = g_file_get_parent(dst);
+    char *pname = parent != NULL ? g_file_get_basename(parent) : g_strdup("this folder");
     char *a = describe(dst, "Existing");
     char *b = describe(src, "New");
 
     r->win = j->win;
-    r->title = g_strdup_printf("\"%s\" already exists in this folder.", name);
-    r->msg = g_strdup_printf("%s\n%s", a, b);
+    r->title = g_strdup_printf("\"%s\" already exists in \"%s\".", name, pname);
+    r->msg = g_strdup_printf("%s\n%s\nRename keeps both; the new one gets a number.", a, b);
+    g_clear_object(&parent);
+    g_free(pname);
     g_free(name);
     g_free(a);
     g_free(b);
@@ -480,6 +488,12 @@ static void ensure_parent(GFile *dst)
         }
         g_object_unref(p);
     }
+}
+
+static void record_undo(Job *j, GFile *src, GFile *dst)
+{
+    j->u_src = g_list_append(j->u_src, g_object_ref(src));
+    j->u_dst = g_list_append(j->u_dst, g_object_ref(dst));
 }
 
 static gboolean xfer(Job *j, GFile *src, GFile *dst, gboolean move, gboolean top, GFile **out_dst);
@@ -553,8 +567,13 @@ static gboolean xfer(Job *j, GFile *src, GFile *dst, gboolean move, gboolean top
 
         if (src_dir && dst_dir)
         {
-            /* merge folders */
-            gboolean r = xfer_children(j, src, target, move);
+            /* merge folders: both survive, files present on both sides ask */
+            gboolean r;
+
+            j->did_merge = TRUE;
+            j->in_merge++;
+            r = xfer_children(j, src, target, move);
+            j->in_merge--;
 
             if (r && move)
             {
@@ -654,7 +673,13 @@ static gboolean xfer(Job *j, GFile *src, GFile *dst, gboolean move, gboolean top
             }
             g_clear_error(&err);
         }
-        if (!xfer_children(j, src, target, move))
+        int saved_merge = j->in_merge;
+        gboolean children_ok;
+
+        j->in_merge = 0; /* a folder created fresh is undone as one piece */
+        children_ok = xfer_children(j, src, target, move);
+        j->in_merge = saved_merge;
+        if (!children_ok)
         {
             goto done;
         }
@@ -695,6 +720,10 @@ static gboolean xfer(Job *j, GFile *src, GFile *dst, gboolean move, gboolean top
         ok = TRUE;
     }
 done:
+    if (ok && j->in_merge > 0 && !overwrite)
+    {
+        record_undo(j, src, target);
+    }
     if (ok && out_dst != NULL)
     {
         *out_dst = target;
@@ -796,6 +825,7 @@ static void run_transfer(Job *j, gboolean from_trash)
         GFile *src = it->src != NULL ? g_object_ref(it->src) : find_in_trash(it->dst);
         GFile *out = NULL;
 
+        j->did_merge = FALSE;
         if (src == NULL)
         {
             GError *e = g_error_new_literal(G_IO_ERROR, G_IO_ERROR_NOT_FOUND, "no longer in the Trash");
@@ -807,6 +837,10 @@ static void run_transfer(Job *j, gboolean from_trash)
         if (xfer(j, src, it->dst, j->move || from_trash, TRUE, &out) && out != NULL)
         {
             record(j, src, out);
+            if (!j->did_merge)
+            {
+                record_undo(j, src, out);
+            }
         }
         g_clear_object(&out);
         g_object_unref(src);
@@ -899,6 +933,8 @@ static void job_free(Job *j)
     g_list_free_full(j->items, (GDestroyNotify)item_free);
     g_list_free_full(j->res_src, g_object_unref);
     g_list_free_full(j->res_dst, g_object_unref);
+    g_list_free_full(j->u_src, g_object_unref);
+    g_list_free_full(j->u_dst, g_object_unref);
     g_list_free_full(j->unsupported, g_object_unref);
     g_object_unref(j->cancel);
     g_mutex_clear(&j->lock);
@@ -1082,7 +1118,7 @@ static gboolean job_poll(gpointer data)
         switch (j->kind)
         {
         case JOB_TRANSFER:
-            undo_push(j->move ? U_MOVE : U_COPY, j->move ? j->res_src : NULL, j->res_dst);
+            undo_push(j->move ? U_MOVE : U_COPY, j->move ? j->u_src : NULL, j->u_dst);
             break;
         case JOB_TRASH:
             undo_push(U_TRASH, j->res_src, NULL);

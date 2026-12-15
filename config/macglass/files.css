@@ -21,6 +21,8 @@ window.fm-win { background: alpha(@mg_bg, 0.82); border-radius: 12px; }
 }
 .side-row:hover { background: rgba(255, 255, 255, 0.07); }
 .side-row.active { background: rgba(255, 255, 255, 0.12); }
+.side-row.drop-before { box-shadow: inset 0 2px 0 0 alpha(@mg_fg, 0.85); }
+.side-row.drop-after { box-shadow: inset 0 -2px 0 0 alpha(@mg_fg, 0.85); }
 .side-row.drop-hover { background: alpha(@mg_accent, 0.30); }
 .side-glyph { color: @mg_fg; font-size: 16px; min-width: 20px; }
 .side-row label { font-size: 13px; }
@@ -116,16 +118,13 @@ row:selected .col-text { color: @mg_fg; }
 .dimmed { opacity: 0.55; }
 .drop-hover { background: alpha(@mg_accent, 0.35); border-radius: 8px; }
 
-.git-badge {
-    font-size: 10px; font-weight: 800; min-width: 14px; min-height: 14px;
-    border-radius: 7px; padding: 0 3px; color: #101012;
-    background: @mg_orange;
-}
-.git-badge.untracked { background: @mg_green; }
-.git-badge.modified { background: @mg_orange; }
-.git-badge.staged { background: @mg_blue; }
-.git-badge.conflict { background: @mg_red; }
-.git-badge.ignored { background: @mg_dim; }
+/* git status: colored [U] / [M] text after the name, no badge */
+.git-tag { font-size: 11px; font-weight: 700; font-family: monospace; }
+.git-tag.untracked { color: @mg_green; }
+.git-tag.modified { color: @mg_orange; }
+.git-tag.staged { color: @mg_blue; }
+.git-tag.conflict { color: @mg_red; }
+.git-tag.ignored { color: @mg_dim; }
 
 .empty-folder { color: @mg_dim; font-size: 14px; }
 
@@ -182,6 +181,7 @@ row:selected .chev { color: @mg_fg; }
     border-radius: 8px; min-height: 28px; box-shadow: none;
 }
 .sheet-entry:focus-within { border-color: @mg_accent; }
+.sheet-check { padding-left: 0; }
 .sheet-check label { color: @mg_secondary; font-size: 12px; }
 .sheet-btn {
     min-height: 28px; padding: 0 16px; border-radius: 8px;
@@ -205,11 +205,11 @@ popover.fm-popover > contents {
     min-height: 26px; padding: 0 10px; border-radius: 6px;
     background: transparent; border: none; box-shadow: none;
 }
-.fm-menu-item:hover:not(:disabled), .fm-menu-item:focus:not(:disabled) { background: @mg_accent; outline: none; }
-.fm-menu-item:hover:not(:disabled) label, .fm-menu-item:focus:not(:disabled) label { color: @mg_on_accent; }
+.fm-menu-item:hover:not(:disabled), .fm-menu-item:focus:not(:disabled) { background: rgba(255, 255, 255, 0.14); outline: none; }
+.fm-menu-item:hover:not(:disabled) label, .fm-menu-item:focus:not(:disabled) label { color: @mg_fg; }
 .fm-menu-item:disabled label { color: @mg_dim; }
 .fm-menu-hint { color: @mg_dim; font-size: 11px; }
-.fm-menu-item:hover:not(:disabled) .fm-menu-hint, .fm-menu-item:focus:not(:disabled) .fm-menu-hint { color: @mg_on_accent; }
+.fm-menu-item:hover:not(:disabled) .fm-menu-hint, .fm-menu-item:focus:not(:disabled) .fm-menu-hint { color: @mg_secondary; }
 .fm-menu-sep { min-height: 1px; margin: 4px 8px; background: rgba(255, 255, 255, 0.10); }
 .pop-check { color: @mg_accent; }
 

@@ -78,7 +78,10 @@ need_cmd gio "package glib2, used for trash and mounts" fail
 pgrep -x gvfsd >/dev/null && pass "gvfs running" || warn "gvfsd not running (install gvfs; trash, MTP and network shares need it)"
 need_cmd udisksctl "package udisks2, mounts USB sticks and cards" warn
 need_cmd ffmpegthumbnailer "optional, video thumbnails" warn
-need_cmd exiftool "optional, RAW photo previews (perl-image-exiftool)" warn
+need_cmd exiftool "optional, RAW photo previews and Remove Metadata (perl-image-exiftool)" warn
+need_cmd qpdf "optional, Remove Metadata on PDF files" warn
+need_cmd python3 "optional, Remove Metadata on Word, Excel, OpenDocument and SVG files" warn
+[ -f "${MACGLASS_CONFIG:-$HOME/.config/macglass}/files-strip-docs.py" ] && pass "metadata helper installed" || warn "files-strip-docs.py missing (re-run install.sh)"
 need_cmd bsdtar "optional, archives (libarchive)" warn
 need_cmd git "optional, git badges in project folders" warn
 [ -x /usr/local/libexec/macglass-files-admin ] && [ -f /usr/share/polkit-1/actions/dev.macglass.files.policy ] \

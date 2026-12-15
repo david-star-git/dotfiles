@@ -12,7 +12,8 @@ follows the wallpaper, glass panels, Apple-style spring motion. Everything comes
   charge limit, Focus and Night Light
 - Spotlight (Super+D or Super+Space) for apps, files, clipboard history, a
   calculator, unit and currency conversion, web search and system actions. Tab
-  cycles scopes, `>cmd` runs a command, Ctrl+Return opens in kitty.
+  cycles scopes, `>cmd` runs a command in a plain kitty window that stays open as a shell afterwards
+  (Ctrl+Return runs it in the background instead), Ctrl+Return on an app opens it in kitty.
   Launchpad (Super+A) is the rofi icon grid.
 - Lock screen with a big clock and fingerprint support. Autologin on tty1 lands
   on it, and the LUKS passphrase is the real boot gate.
@@ -240,17 +241,33 @@ default folder handler (`xdg-open`, "show in folder" through the
   Ctrl+C/X/V, Delete trashes, Ctrl+L edits the path, Ctrl+F filters, Alt+arrows
   history, `j k h l` move. Menu or Shift+F10 opens the context menu.
 - Copy, move, trash and delete run in the background with progress and cancel,
-  conflicts ask (skip, replace, keep both), and the last operations can be undone.
+  and the last operations can be undone. Copying or moving a folder into one that
+  already has a folder of that name merges them, all the way down: files that exist
+  on one side only all survive, and files on both sides ask (skip, replace or
+  rename, with a box to apply the choice to the rest). Undo only removes what the
+  merge created.
 - Drag and drop works inside Files and to other apps (GIMP and friends).
 - Devices come from udisks2 and GVfs (`gvfs`, `gvfs-mtp`, `gvfs-smb`).
 - Space is Quick Look: a large preview of images, RAW, video, PDF and text.
   Arrows or `j k h l` move through the folder, Space or Escape closes.
 - Thumbnails for images, RAW (through exiftool or dcraw), video, PDF and
   anything with a `.thumbnailer` file; cached in `~/.cache/thumbnails`.
-- Folders inside a git repository show badges (U untracked, M modified, A/R/D
-  staged, ! conflict) and the status bar shows the branch.
-- Info pane (Ctrl+I): preview, permissions, camera data for photos (exiftool),
+- Inside a git repository names get a colored `[U]` untracked, `[M]` modified,
+  `[A]`/`[R]`/`[D]` staged or `[!]` conflict tag at the end, and the status bar
+  shows the branch.
+- Info pane (Ctrl+I): preview, permissions, camera, lens, ISO, aperture and GPS
+  for photos (exiftool, "All metadata..." shows everything),
   codec and duration for media (ffprobe), and a Calculate button for folder size.
+- Remove Metadata (context menu) strips EXIF, GPS, camera, author and the rest,
+  recursively for folders, and cannot be undone. It keeps orientation, rotation and
+  the color profile. Covered: jpg, png, tiff, webp, heic, avif, gif, mp4, mov and
+  m4a (exiftool); mp3, flac, ogg, wav, mkv and webm (ffmpeg, no re-encoding); PDF
+  (exiftool, then a qpdf rewrite, because exiftool alone only hides the old data);
+  Word, Excel, PowerPoint and OpenDocument files (author, last editor, company,
+  custom properties, comment and tracked change authors) and SVG, through
+  `config/macglass/files-strip-docs.py`. RAW files are skipped on purpose: stripping
+  one removes data the raw converter needs. Needs `perl-image-exiftool`, plus
+  `ffmpeg`, `qpdf` and `python` for the parts that use them (install.sh installs all).
 - Open With > Other (Ctrl+Shift+O) has its own app list with search. Type a
   command into the search to run any program, tick the box to make it the default.
 - Open as Administrator (Ctrl+Shift+A, the context menu, or the button shown for
