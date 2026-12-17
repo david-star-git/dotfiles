@@ -14,6 +14,8 @@ typedef struct
     gboolean bookmark; /* removable from the sidebar */
     gboolean trash;
     gboolean fav;   /* a Favorites row: can be dragged to reorder */
+    gboolean add;   /* the "Add Server..." row */
+    char *sid;      /* saved network server id */
     char *furi;
     char *title;
 } Row;
@@ -27,7 +29,10 @@ typedef struct
     GFileMonitor *bm_monitor;
     GFile *current;
     guint rebuild_id;
+    gboolean dead; /* the window is gone: the struct stays (async callbacks may still hold it) */
 } Side;
+
+static GPtrArray *all_sides; /* live Side*, so a changed server list refreshes every window */
 
 static Side *side_of(GtkWidget *w)
 {
@@ -43,6 +48,7 @@ static void row_free(gpointer data)
     g_clear_object(&r->mount);
     g_free(r->title);
     g_free(r->furi);
+    g_free(r->sid);
     g_free(r);
 }
 
@@ -84,7 +90,15 @@ static void mount_done(GObject *src, GAsyncResult *res, gpointer data)
 
 static void activate_row(Side *s, Row *r, gboolean new_tab)
 {
-    if (r->file != NULL)
+    if (r->add)
+    {
+        fm_server_dialog(s->win, NULL);
+    }
+    else if (r->sid != NULL)
+    {
+        fm_server_connect(s->win, r->sid, new_tab);
+    }
+    else if (r->file != NULL)
     {
         fm_window_open_dir(s->win, r->file, new_tab);
     }
@@ -241,6 +255,42 @@ static void ctx_remove_bookmark(gpointer d)
     g_free(path);
 }
 
+static void ctx_server_connect(gpointer d)
+{
+    RowCtx *c = d;
+
+    fm_server_connect(c->s->win, c->r->sid, FALSE);
+}
+
+static void ctx_server_edit(gpointer d)
+{
+    RowCtx *c = d;
+
+    fm_server_dialog(c->s->win, c->r->sid);
+}
+
+static void on_server_remove_answer(int button, const char *text, gboolean checked, gpointer data)
+{
+    char *id = data;
+
+    if (button == 1)
+    {
+        fm_server_delete(id);
+    }
+    g_free(id);
+}
+
+static void ctx_server_remove(gpointer d)
+{
+    RowCtx *c = d;
+    static const char *const btns[] = { "Cancel", "Remove", NULL };
+    char *title = g_strdup_printf("Remove \"%s\"?", c->r->title);
+
+    fm_sheet(c->s->win, title, "The saved login and its encrypted password are deleted. Files on the server are not touched.",
+             NULL, FALSE, NULL, btns, 1, on_server_remove_answer, g_strdup(c->r->sid));
+    g_free(title);
+}
+
 static void ctx_empty_trash(gpointer d)
 {
     RowCtx *c = d;
@@ -253,14 +303,31 @@ static void on_row_right_click(GtkGestureClick *g, int n, double x, double y, gp
     Row *r = data;
     Side *s = g_object_get_data(G_OBJECT(r->w), "fm-side");
     RowCtx *ctx = g_new0(RowCtx, 1);
-    FmMenuItem items[4];
+    FmMenuItem items[7];
     guint ni = 0;
 
     ctx->s = s;
     ctx->r = r;
     g_object_set_data_full(G_OBJECT(r->w), "fm-ctx", ctx, g_free);
+    if (r->add)
+    {
+        return;
+    }
     items[ni++] = (FmMenuItem){ .label = "Open in New Tab", .cb = ctx_open_tab, .data = ctx };
-    if (r->mount != NULL)
+    if (r->sid != NULL)
+    {
+        if (r->mount == NULL)
+        {
+            items[ni++] = (FmMenuItem){ .label = "Connect", .cb = ctx_server_connect, .data = ctx };
+        }
+        else
+        {
+            items[ni++] = (FmMenuItem){ .label = "Disconnect", .cb = ctx_eject, .data = ctx };
+        }
+        items[ni++] = (FmMenuItem){ .label = "Edit...", .cb = ctx_server_edit, .data = ctx, .separator = TRUE };
+        items[ni++] = (FmMenuItem){ .label = "Remove...", .cb = ctx_server_remove, .data = ctx };
+    }
+    else if (r->mount != NULL)
     {
         items[ni++] = (FmMenuItem){ .label = g_mount_can_eject(r->mount) ? "Eject" : "Unmount",
                                     .cb = ctx_eject, .data = ctx };
@@ -599,6 +666,10 @@ static gboolean device_wanted_mount(GMount *m)
     {
         return FALSE;
     }
+    if (fm_server_owns_mount(m))
+    {
+        return FALSE; /* shown under Network instead */
+    }
     GFile *root = g_mount_get_root(m);
     gboolean ok = TRUE;
 
@@ -792,6 +863,33 @@ static void rebuild_sidebar(Side *s)
     }
     g_list_free_full(vols, g_object_unref);
 
+    add_header(s, "Network");
+    GPtrArray *servers = fm_servers_load();
+
+    for (guint i = 0; i < servers->len; i++)
+    {
+        FmServer *sv = g_ptr_array_index(servers, i);
+        GtkWidget *w = make_row(s, "\U000f048b", sv->name, NULL);
+        Row *r = g_object_get_data(G_OBJECT(w), "fm-row");
+        GMount *m = fm_server_mount(sv);
+
+        r->sid = g_strdup(sv->id);
+        if (m != NULL)
+        {
+            r->mount = m; /* owns the reference */
+            r->file = g_mount_get_root(m);
+            GtkWidget *eb = fm_glyph_button("\U000f01ea", "Disconnect", "side-eject");
+
+            g_signal_connect(eb, "clicked", G_CALLBACK(on_eject_clicked), r);
+            gtk_box_append(GTK_BOX(w), eb);
+        }
+    }
+    g_ptr_array_free(servers, TRUE);
+    GtkWidget *aw = make_row(s, "\U000f0415", "Add Server...", NULL);
+
+    gtk_widget_add_css_class(aw, "side-add");
+    ((Row *)g_object_get_data(G_OBJECT(aw), "fm-row"))->add = TRUE;
+
     add_header(s, "Trash");
     GFile *trash = g_file_new_for_uri("trash:///");
     GtkWidget *tw = make_row(s, "\U000f0a79", "Trash", trash);
@@ -859,6 +957,15 @@ void fm_sidebar_set_current(GtkWidget *sidebar, GFile *dir)
             best = r;
         }
     }
+    for (guint i = 0; best == NULL && dir != NULL && i < s->rows->len; i++)
+    {
+        Row *r = g_ptr_array_index(s->rows, i);
+
+        if (r->sid != NULL && r->file != NULL && g_file_has_prefix(dir, r->file))
+        {
+            best = r; /* somewhere inside a connected server */
+        }
+    }
     if (best != NULL)
     {
         gtk_widget_add_css_class(best->w, "active");
@@ -898,6 +1005,37 @@ out:
     g_free(path);
 }
 
+void fm_sidebar_rebuild_all(void)
+{
+    for (guint i = 0; all_sides != NULL && i < all_sides->len; i++)
+    {
+        Side *s = g_ptr_array_index(all_sides, i);
+
+        if (!s->dead)
+        {
+            schedule_rebuild(s);
+        }
+    }
+}
+
+static void side_gone(gpointer data, GObject *where)
+{
+    Side *s = data;
+
+    s->dead = TRUE;
+    if (s->rebuild_id != 0)
+    {
+        g_source_remove(s->rebuild_id);
+        s->rebuild_id = 0;
+    }
+    g_signal_handlers_disconnect_by_data(s->vm, s);
+    g_clear_object(&s->bm_monitor);
+    if (all_sides != NULL)
+    {
+        g_ptr_array_remove(all_sides, s);
+    }
+}
+
 GtkWidget *fm_sidebar_new(FmWindow *w)
 {
     Side *s = g_new0(Side, 1);
@@ -912,6 +1050,12 @@ GtkWidget *fm_sidebar_new(FmWindow *w)
     gtk_widget_add_css_class(scroll, "sidebar");
     g_object_set_data(G_OBJECT(scroll), "fm-side", s);
     g_object_set_data(G_OBJECT(s->box), "fm-side-box", s);
+    if (all_sides == NULL)
+    {
+        all_sides = g_ptr_array_new();
+    }
+    g_ptr_array_add(all_sides, s);
+    g_object_weak_ref(G_OBJECT(scroll), side_gone, s);
 
     s->vm = g_volume_monitor_get();
     static const char *const sigs[] = {

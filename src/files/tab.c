@@ -61,8 +61,7 @@ gboolean fm_filter_visible(GFileInfo *info, const char *lc_filter)
     {
         const char *name = g_file_info_get_name(info);
 
-        if (g_file_info_get_is_hidden(info) || g_file_info_get_is_backup(info) ||
-            (name != NULL && name[0] == '.'))
+        if (fm_info_hidden(info) || (name != NULL && name[0] == '.'))
         {
             return FALSE;
         }
@@ -878,6 +877,7 @@ static void navigate(FmTab *t, GFile *dir)
     g_free(t->filter_text);
     t->filter_text = NULL;
     gtk_filter_changed(GTK_FILTER(t->filter), GTK_FILTER_CHANGE_DIFFERENT);
+    gtk_directory_list_set_monitored(t->dl, fm_dir_monitorable(dir)); /* GVfs servers cannot be watched */
     gtk_directory_list_set_file(t->dl, dir);
     if (is_columns(t) && t->columns != NULL)
     {

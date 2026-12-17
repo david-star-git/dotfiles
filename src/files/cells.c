@@ -191,7 +191,7 @@ void fm_name_cell_bind(GtkWidget *cell, GFileInfo *info, int icon_size, gboolean
         gtk_image_set_from_icon_name(GTK_IMAGE(c->image), "text-x-generic");
     }
     gtk_label_set_text(GTK_LABEL(c->label), g_file_info_get_display_name(info));
-    if (g_file_info_get_is_hidden(info) || g_file_info_get_is_backup(info))
+    if (fm_info_hidden(info))
     {
         gtk_widget_add_css_class(cell, "dimmed");
     }

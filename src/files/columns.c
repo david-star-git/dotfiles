@@ -179,7 +179,7 @@ static Pane *add_pane(Cols *c, GFile *dir)
     p->index = (int)c->panes->len;
     p->dir = g_object_ref(dir);
     p->dl = gtk_directory_list_new(FM_ATTRS, dir);
-    gtk_directory_list_set_monitored(p->dl, TRUE);
+    gtk_directory_list_set_monitored(p->dl, fm_dir_monitorable(dir));
     p->filter = gtk_custom_filter_new(pane_filter, c, NULL);
     p->filtered = gtk_filter_list_model_new(G_LIST_MODEL(p->dl), GTK_FILTER(g_object_ref(p->filter)));
     p->sorted = gtk_sort_list_model_new(G_LIST_MODEL(p->filtered),

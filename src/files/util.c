@@ -93,6 +93,34 @@ GFile *fm_info_file(GFileInfo *info)
     return o != NULL ? G_FILE(o) : NULL;
 }
 
+/* sftp and ftp backends do not always report is-hidden / is-backup; the getters complain then */
+gboolean fm_dir_monitorable(GFile *dir)
+{
+    return dir == NULL || g_file_is_native(dir) || g_file_has_uri_scheme(dir, "trash");
+}
+
+gboolean fm_info_hidden(GFileInfo *info)
+{
+    const char *name = g_file_info_get_name(info);
+
+    if (g_file_info_has_attribute(info, G_FILE_ATTRIBUTE_STANDARD_IS_HIDDEN))
+    {
+        if (g_file_info_get_is_hidden(info))
+        {
+            return TRUE;
+        }
+    }
+    else if (name != NULL && name[0] == '.')
+    {
+        return TRUE;
+    }
+    if (g_file_info_has_attribute(info, G_FILE_ATTRIBUTE_STANDARD_IS_BACKUP))
+    {
+        return g_file_info_get_is_backup(info);
+    }
+    return name != NULL && g_str_has_suffix(name, "~");
+}
+
 gboolean fm_info_is_dir(GFileInfo *info)
 {
     GFileType t = g_file_info_get_file_type(info);

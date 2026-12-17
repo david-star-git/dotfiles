@@ -82,6 +82,8 @@ need_cmd exiftool "optional, RAW photo previews and Remove Metadata (perl-image-
 need_cmd qpdf "optional, Remove Metadata on PDF files" warn
 need_cmd python3 "optional, Remove Metadata on Word, Excel, OpenDocument and SVG files" warn
 [ -f "${MACGLASS_CONFIG:-$HOME/.config/macglass}/files-strip-docs.py" ] && pass "metadata helper installed" || warn "files-strip-docs.py missing (re-run install.sh)"
+need_cmd ssh "optional, SFTP servers in Files (openssh)" warn
+need_cmd gpg "optional, GPG keys and encrypted saved passwords for servers (gnupg)" warn
 need_cmd bsdtar "optional, archives (libarchive)" warn
 need_cmd git "optional, git badges in project folders" warn
 [ -x /usr/local/libexec/macglass-files-admin ] && [ -f /usr/share/polkit-1/actions/dev.macglass.files.policy ] \

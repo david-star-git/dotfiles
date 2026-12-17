@@ -253,3 +253,7 @@ scrollbar slider:hover { background: rgba(255, 255, 255, 0.40); }
     padding: 2px 10px; font-size: 11px; font-weight: 700; color: @mg_red;
 }
 .fm-win.admin { border-top: 2px solid @mg_red; }
+
+/* ---------------------------------------------------------------- network */
+.side-add label, .side-add .side-glyph { color: @mg_secondary; }
+.side-add:hover label, .side-add:hover .side-glyph { color: @mg_fg; }

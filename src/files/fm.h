@@ -60,6 +60,8 @@ char *fm_format_date(GFileInfo *info, const char *attr);
 char *fm_kind_text(GFileInfo *info);
 GFile *fm_info_file(GFileInfo *info); /* the GFile of a GtkDirectoryList item (borrowed) */
 gboolean fm_info_is_dir(GFileInfo *info);
+gboolean fm_info_hidden(GFileInfo *info); /* hidden file or backup, also on servers */
+gboolean fm_dir_monitorable(GFile *dir);  /* local folders and the trash; servers are not watched */
 char *fm_file_path_or_uri(GFile *f); /* path when local, else uri; caller frees */
 char *fm_display_path(GFile *f);     /* ~/Documents style */
 GFile *fm_file_from_arg(const char *arg);
@@ -96,6 +98,11 @@ typedef void (*FmSheetCb)(int button, const char *text, gboolean checked, gpoint
 void fm_sheet(FmWindow *w, const char *title, const char *message, const char *entry_initial,
               gboolean select_stem, const char *check_label, const char *const *buttons,
               int destructive, FmSheetCb cb, gpointer data);
+
+void fm_trap_focus(GtkWidget *back, GtkWidget *card); /* keep Tab inside a sheet */
+/* Same, with a masked entry (passwords). No initial text. */
+void fm_sheet_password(FmWindow *w, const char *title, const char *message, const char *check_label,
+                       const char *const *buttons, int destructive, FmSheetCb cb, gpointer data);
 
 /* ---- tab.c */
 FmTab *fm_tab_new(FmWindow *w);
@@ -239,12 +246,82 @@ void fm_window_context_menu(FmWindow *w, FmTab *t, GtkWidget *anchor, double x, 
 void fm_window_status_refresh(FmWindow *w);
 void fm_window_apply_prefs_all(void);
 GList *fm_windows(void);
+void fm_window_reload_remote(void);
 void fm_window_focus_filter(FmWindow *w);
 
 /* ---- sidebar.c */
 void fm_sidebar_add_bookmark(GFile *dir);
 GtkWidget *fm_sidebar_new(FmWindow *w);
 void fm_sidebar_set_current(GtkWidget *sidebar, GFile *dir);
+void fm_sidebar_rebuild_all(void); /* after the saved servers changed */
+
+/* ---- server.c : saved network servers (SFTP and FTP, mounted through GVfs).
+ * Settings live in ~/.local/share/macglass/files/ (servers.ini, ssh_config and
+ * secrets/<id>.gpg). Saved passwords are encrypted with a GPG key of the user. */
+typedef enum
+{
+    FM_PROTO_SFTP,
+    FM_PROTO_FTP
+} FmProto;
+
+typedef enum
+{
+    FM_AUTH_DEFAULT,  /* ssh-agent and ~/.ssh as usual */
+    FM_AUTH_KEYFILE,  /* one private key file */
+    FM_AUTH_GPGAGENT, /* an authentication subkey held by gpg-agent */
+    FM_AUTH_PASSWORD,
+    FM_AUTH_ANON
+} FmAuth;
+
+typedef struct
+{
+    char *id;
+    char *name;
+    FmProto proto;
+    char *host;
+    int port; /* 0: default */
+    char *user;
+    char *path; /* start folder, may be empty */
+    FmAuth auth;
+    char *keyfile;
+    char *gpg_auth; /* fingerprint of the GPG key whose auth subkey signs in */
+    char *gpg_pass; /* fingerprint of the GPG key that encrypts the saved secret */
+    gboolean has_secret;
+} FmServer;
+
+typedef struct
+{
+    char *fpr;
+    char *uid;
+    char *auth_grip; /* keygrip of the authentication subkey, or NULL */
+    gboolean can_enc;
+    gboolean can_auth;
+} FmGpgKey;
+
+GPtrArray *fm_servers_load(void); /* FmServer*, in saved order */
+FmServer *fm_server_get(const char *id);
+void fm_server_free(gpointer s);
+char *fm_server_new_id(void);
+/* secret: text to encrypt with s->gpg_pass (NULL keeps what is saved);
+ * clear_secret removes the saved one. Returns FALSE with *err set. */
+gboolean fm_server_store(FmServer *s, const char *secret, gboolean clear_secret, char **err);
+void fm_server_delete(const char *id);
+char *fm_server_uri(const FmServer *s);
+char *fm_server_name_for_root(GFile *root); /* sidebar/path bar label, or NULL */
+GMount *fm_server_mount(const FmServer *s); /* NULL when not connected */
+gboolean fm_server_owns_mount(GMount *m);   /* belongs to a saved server */
+void fm_server_connect(FmWindow *w, const char *id, gboolean new_tab);
+void fm_server_disconnect(FmWindow *w, const char *id);
+char *fm_server_public_key(const FmServer *s); /* line to put in authorized_keys, or NULL */
+
+gboolean fm_gpg_available(void);
+GPtrArray *fm_gpg_keys(void); /* FmGpgKey*, secret keys only */
+void fm_gpg_key_free(gpointer k);
+char *fm_gpg_key_label(const FmGpgKey *k);
+char *fm_gpg_ssh_hint(void); /* NULL when gpg-agent can serve ssh keys, else what to do */
+
+/* ---- serverdlg.c */
+void fm_server_dialog(FmWindow *w, const char *id); /* NULL id: add a server */
 
 /* ---- main.c */
 GtkApplication *fm_app(void);

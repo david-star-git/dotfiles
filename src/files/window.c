@@ -40,6 +40,26 @@ GList *fm_windows(void)
     return all_windows;
 }
 
+/* servers are not watched for changes: reload their folders after we changed something */
+void fm_window_reload_remote(void)
+{
+    for (GList *l = all_windows; l != NULL; l = l->next)
+    {
+        FmWindow *w = l->data;
+
+        for (guint i = 0; i < w->tabs->len; i++)
+        {
+            FmTab *t = g_ptr_array_index(w->tabs, i);
+            GFile *d = fm_tab_dir(t);
+
+            if (d != NULL && !fm_dir_monitorable(d))
+            {
+                fm_tab_reload(t);
+            }
+        }
+    }
+}
+
 GtkWidget *fm_window_overlay(FmWindow *w)
 {
     return w->overlay;
@@ -138,6 +158,40 @@ static void on_sheet_map(GtkWidget *back, gpointer data)
     }
 }
 
+/* Tab inside a sheet or dialog wraps around instead of leaving it */
+static gboolean on_trap_key(GtkEventControllerKey *c, guint keyval, guint code, GdkModifierType m, gpointer data)
+{
+    GtkWidget *card = data;
+
+    if ((keyval != GDK_KEY_Tab && keyval != GDK_KEY_ISO_Left_Tab) || (m & (GDK_CONTROL_MASK | GDK_ALT_MASK)) != 0)
+    {
+        return FALSE;
+    }
+    GtkDirectionType dir = (keyval == GDK_KEY_ISO_Left_Tab || (m & GDK_SHIFT_MASK) != 0) ? GTK_DIR_TAB_BACKWARD
+                                                                                          : GTK_DIR_TAB_FORWARD;
+
+    if (!gtk_widget_child_focus(card, dir))
+    {
+        GtkRoot *root = gtk_widget_get_root(card);
+
+        if (root != NULL)
+        {
+            gtk_window_set_focus(GTK_WINDOW(root), NULL);
+        }
+        gtk_widget_child_focus(card, dir);
+    }
+    return TRUE;
+}
+
+void fm_trap_focus(GtkWidget *back, GtkWidget *card)
+{
+    GtkEventController *kc = gtk_event_controller_key_new();
+
+    gtk_event_controller_set_propagation_phase(kc, GTK_PHASE_CAPTURE);
+    g_signal_connect(kc, "key-pressed", G_CALLBACK(on_trap_key), card);
+    gtk_widget_add_controller(back, kc);
+}
+
 static gboolean on_sheet_key(GtkEventControllerKey *c, guint keyval, guint code,
                              GdkModifierType m, gpointer data)
 {
@@ -156,9 +210,9 @@ static gboolean on_sheet_key(GtkEventControllerKey *c, guint keyval, guint code,
     return FALSE;
 }
 
-void fm_sheet(FmWindow *w, const char *title, const char *message, const char *entry_initial,
-              gboolean select_stem, const char *check_label, const char *const *buttons,
-              int destructive, FmSheetCb cb, gpointer data)
+static void sheet_build(FmWindow *w, const char *title, const char *message, const char *entry_initial,
+                        gboolean select_stem, const char *check_label, const char *const *buttons,
+                        int destructive, FmSheetCb cb, gpointer data, gboolean secret)
 {
     Sheet *s = g_new0(Sheet, 1);
     GtkWidget *card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
@@ -203,6 +257,12 @@ void fm_sheet(FmWindow *w, const char *title, const char *message, const char *e
         s->entry = gtk_entry_new();
         gtk_editable_set_text(GTK_EDITABLE(s->entry), entry_initial);
         gtk_widget_add_css_class(s->entry, "sheet-entry");
+        if (secret)
+        {
+            gtk_entry_set_visibility(GTK_ENTRY(s->entry), FALSE);
+            gtk_entry_set_input_purpose(GTK_ENTRY(s->entry), GTK_INPUT_PURPOSE_PASSWORD);
+            gtk_entry_set_placeholder_text(GTK_ENTRY(s->entry), "Password");
+        }
         gtk_box_append(GTK_BOX(card), s->entry);
     }
     if (check_label != NULL)
@@ -243,6 +303,7 @@ void fm_sheet(FmWindow *w, const char *title, const char *message, const char *e
 
     gtk_event_controller_set_propagation_phase(kc, GTK_PHASE_CAPTURE);
     g_signal_connect(kc, "key-pressed", G_CALLBACK(on_sheet_key), s);
+    fm_trap_focus(back, card);
     gtk_widget_add_controller(back, kc);
     s->default_btn = default_btn;
     g_signal_connect(back, "map", G_CALLBACK(on_sheet_map), s);
@@ -268,6 +329,19 @@ void fm_sheet(FmWindow *w, const char *title, const char *message, const char *e
     {
         gtk_widget_grab_focus(default_btn);
     }
+}
+
+void fm_sheet(FmWindow *w, const char *title, const char *message, const char *entry_initial,
+              gboolean select_stem, const char *check_label, const char *const *buttons,
+              int destructive, FmSheetCb cb, gpointer data)
+{
+    sheet_build(w, title, message, entry_initial, select_stem, check_label, buttons, destructive, cb, data, FALSE);
+}
+
+void fm_sheet_password(FmWindow *w, const char *title, const char *message, const char *check_label,
+                       const char *const *buttons, int destructive, FmSheetCb cb, gpointer data)
+{
+    sheet_build(w, title, message, "", FALSE, check_label, buttons, destructive, cb, data, TRUE);
 }
 
 /* ------------------------------------------------------------- path bar */
@@ -366,6 +440,10 @@ static void rebuild_pathbar(FmWindow *w)
         {
             label = g_strdup("Trash");
             glyph = "\U000f0a79";
+        }
+        else if (g_file_get_parent(seg) == NULL && (label = fm_server_name_for_root(seg)) != NULL)
+        {
+            glyph = "\U000f048b";
         }
         else
         {
@@ -1700,6 +1778,9 @@ static gboolean on_window_key(GtkEventControllerKey *c, guint keyval, guint code
             add_tab(w, fm_tab_dir(w->cur));
             return TRUE;
         }
+        case GDK_KEY_k:
+            fm_server_dialog(w, NULL); /* Connect to Server */
+            return TRUE;
         case GDK_KEY_w:
             close_tab(w, w->cur);
             return TRUE;

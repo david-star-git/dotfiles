@@ -1024,6 +1024,7 @@ static gboolean select_later(gpointer data)
 
 static void select_results(FmWindow *w, GList *files)
 {
+    fm_window_reload_remote();
     if (files == NULL)
     {
         return;
@@ -1130,6 +1131,10 @@ static gboolean job_poll(gpointer data)
     if (j->kind == JOB_TRANSFER || j->kind == JOB_RESTORE)
     {
         select_results(j->win, j->res_dst);
+    }
+    else
+    {
+        fm_window_reload_remote();
     }
     if (j->unsupported != NULL)
     {
