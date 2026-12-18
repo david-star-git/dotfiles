@@ -1171,6 +1171,11 @@ void fm_ops_transfer(FmWindow *w, GList *files, GFile *dest, gboolean move)
 {
     GList *items = NULL;
 
+    if (fm_arch_block(w, dest) || (move && fm_arch_block_list(w, files)))
+    {
+        return; /* a read only archive */
+    }
+
     for (GList *l = files; l != NULL; l = l->next)
     {
         char *base = g_file_get_basename(l->data);
@@ -1190,6 +1195,11 @@ void fm_ops_trash(FmWindow *w, GList *files)
 {
     GList *items = NULL;
 
+    if (fm_arch_block_list(w, files))
+    {
+        return;
+    }
+
     for (GList *l = files; l != NULL; l = l->next)
     {
         items = g_list_append(items, item_new(l->data, NULL));
@@ -1203,6 +1213,11 @@ void fm_ops_trash(FmWindow *w, GList *files)
 void fm_ops_delete(FmWindow *w, GList *files)
 {
     GList *items = NULL;
+
+    if (fm_arch_block_list(w, files))
+    {
+        return;
+    }
 
     for (GList *l = files; l != NULL; l = l->next)
     {
@@ -1288,7 +1303,13 @@ void fm_ops_restore(FmWindow *w, GList *files)
 void fm_ops_rename(FmWindow *w, GFile *file, const char *new_name)
 {
     GError *err = NULL;
-    char *old = g_file_get_basename(file);
+    char *old;
+
+    if (fm_arch_block(w, file))
+    {
+        return;
+    }
+    old = g_file_get_basename(file);
 
     if (new_name == NULL || new_name[0] == '\0' || strchr(new_name, '/') != NULL)
     {
@@ -1516,6 +1537,11 @@ void fm_ops_new_folder(FmWindow *w, GFile *dir, const char *name)
 {
     GError *err = NULL;
 
+    if (fm_arch_block(w, dir))
+    {
+        return;
+    }
+
     if (name == NULL || name[0] == '\0' || strchr(name, '/') != NULL)
     {
         say(w, "Invalid name");
@@ -1537,6 +1563,11 @@ void fm_ops_new_folder(FmWindow *w, GFile *dir, const char *name)
 void fm_ops_new_file(FmWindow *w, GFile *dir, const char *name)
 {
     GError *err = NULL;
+
+    if (fm_arch_block(w, dir))
+    {
+        return;
+    }
 
     if (name == NULL || name[0] == '\0' || strchr(name, '/') != NULL)
     {
@@ -1780,7 +1811,7 @@ void fm_ops_paste(FmWindow *w, GFile *dest)
 {
     GdkClipboard *cb = clipboard();
 
-    if (dest == NULL)
+    if (dest == NULL || fm_arch_block(w, dest))
     {
         return;
     }

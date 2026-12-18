@@ -229,6 +229,22 @@ void fm_app_chooser(FmWindow *w, const char *content_type, const char *what, FmA
 void fm_archive_extract(FmWindow *w, GList *files);
 void fm_archive_compress(FmWindow *w, GList *files);
 
+/* ---- archgui.c : archives opened as folders (see arcore.h) */
+void fm_arch_init(void);
+void fm_arch_startup(FmWindow *w);   /* offers recovery of unsaved edits, once per run */
+void fm_arch_flush_all(void);        /* final save, called on quit */
+gboolean fm_arch_activate(FmWindow *w, GFile *f, GFileInfo *info, gboolean new_tab); /* TRUE: handled */
+void fm_arch_open_file(FmWindow *w, GFile *f, gboolean new_tab);
+gboolean fm_arch_stale(FmWindow *w, GFile *dir);  /* TRUE: reopening the archive instead */
+gboolean fm_arch_in_archive(GFile *f);
+gboolean fm_arch_block(FmWindow *w, GFile *f);    /* TRUE (with a message): inside a read only archive */
+gboolean fm_arch_block_list(FmWindow *w, GList *files);
+GList *fm_arch_path_chain(GFile *dir);            /* path bar segments, or NULL when not in an archive */
+char *fm_arch_title(GFile *dir);
+GFile *fm_arch_root_source(GFile *dir);           /* the archive file when dir is its top folder */
+char *fm_arch_display_path(GFile *f);
+char *fm_arch_status(GFile *dir);
+
 /* ---- dnd (cells.c) */
 void fm_dnd_attach_view(GtkWidget *view, FmTab *t); /* drop on empty space */
 
@@ -247,6 +263,8 @@ void fm_window_status_refresh(FmWindow *w);
 void fm_window_apply_prefs_all(void);
 GList *fm_windows(void);
 void fm_window_reload_remote(void);
+gboolean fm_window_uses_path(const char *root); /* a tab shows something at or below root */
+void fm_window_launch_default(FmWindow *w, GFile *f);
 void fm_window_focus_filter(FmWindow *w);
 
 /* ---- sidebar.c */

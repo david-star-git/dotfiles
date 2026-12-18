@@ -871,6 +871,10 @@ static void history_push(FmTab *t, GFile *dir)
 
 static void navigate(FmTab *t, GFile *dir)
 {
+    if (fm_arch_stale(t->win, dir))
+    {
+        return; /* the staging folder was cleaned up: the archive opens again instead */
+    }
     g_object_ref(dir);
     g_clear_object(&t->dir);
     t->dir = dir;
@@ -931,7 +935,24 @@ void fm_tab_forward(FmTab *t)
 
 void fm_tab_up(FmTab *t)
 {
-    GFile *parent = t->dir != NULL ? g_file_get_parent(t->dir) : NULL;
+    GFile *asrc = t->dir != NULL ? fm_arch_root_source(t->dir) : NULL;
+    GFile *parent;
+
+    if (asrc != NULL)
+    {
+        /* the top of an archive: up is the folder the archive lies in */
+        parent = g_file_get_parent(asrc);
+        if (parent != NULL)
+        {
+            g_list_free_full(t->select_after, g_object_unref);
+            t->select_after = g_list_append(NULL, g_object_ref(asrc));
+            fm_tab_load(t, parent, TRUE);
+            g_object_unref(parent);
+        }
+        g_object_unref(asrc);
+        return;
+    }
+    parent = t->dir != NULL ? g_file_get_parent(t->dir) : NULL;
 
     if (parent == NULL)
     {
@@ -961,8 +982,13 @@ char *fm_tab_title(FmTab *t)
     }
     char *uri = g_file_get_uri(t->dir);
     char *title;
+    char *atitle = fm_arch_title(t->dir);
 
-    if (g_str_has_prefix(uri, "trash:"))
+    if (atitle != NULL)
+    {
+        title = atitle;
+    }
+    else if (g_str_has_prefix(uri, "trash:"))
     {
         title = g_strdup("Trash");
     }

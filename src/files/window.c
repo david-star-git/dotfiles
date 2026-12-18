@@ -60,6 +60,31 @@ void fm_window_reload_remote(void)
     }
 }
 
+gboolean fm_window_uses_path(const char *root)
+{
+    gsize n = strlen(root);
+
+    for (GList *l = all_windows; l != NULL; l = l->next)
+    {
+        FmWindow *w = l->data;
+
+        for (guint i = 0; i < w->tabs->len; i++)
+        {
+            FmTab *t = g_ptr_array_index(w->tabs, i);
+            GFile *d = fm_tab_dir(t);
+            char *p = d != NULL && g_file_is_native(d) ? g_file_get_path(d) : NULL;
+            gboolean in = p != NULL && strncmp(p, root, n) == 0 && (p[n] == '/' || p[n] == '\0');
+
+            g_free(p);
+            if (in)
+            {
+                return TRUE;
+            }
+        }
+    }
+    return FALSE;
+}
+
 GtkWidget *fm_window_overlay(FmWindow *w)
 {
     return w->overlay;
@@ -397,21 +422,24 @@ static void rebuild_pathbar(FmWindow *w)
         return;
     }
     GFile *dir = fm_tab_dir(w->cur);
-    GList *chain = NULL; /* root first */
+    GList *chain = fm_arch_path_chain(dir); /* root first; set when inside an archive */
+    gboolean in_archive = chain != NULL;
     GFile *home = g_file_new_for_path(g_get_home_dir());
     GFile *f = g_object_ref(dir);
 
-    while (f != NULL)
+    while (!in_archive && f != NULL)
     {
         chain = g_list_prepend(chain, f);
         if (g_file_equal(f, home))
         {
+            f = NULL;
             break;
         }
         GFile *parent = g_file_get_parent(f);
 
         f = parent;
     }
+    g_clear_object(&f);
     g_object_unref(home);
 
     gboolean first = TRUE;
@@ -426,7 +454,12 @@ static void rebuild_pathbar(FmWindow *w)
 
         is_home = g_file_equal(seg, h2);
         g_object_unref(h2);
-        if (is_home)
+        if (g_object_get_data(G_OBJECT(seg), "fm-label") != NULL)
+        {
+            label = g_strdup(g_object_get_data(G_OBJECT(seg), "fm-label"));
+            glyph = g_object_get_data(G_OBJECT(seg), "fm-glyph");
+        }
+        else if (is_home)
         {
             label = g_strdup(g_get_user_name());
             glyph = "\U000f02dc";
@@ -942,6 +975,18 @@ void fm_window_status_refresh(FmWindow *w)
         g_free(text);
         text = t2;
     }
+    {
+        char *as = fm_tab_dir(w->cur) != NULL ? fm_arch_status(fm_tab_dir(w->cur)) : NULL;
+
+        if (as != NULL)
+        {
+            char *t3 = g_strdup_printf("%s  |  %s", text, as);
+
+            g_free(text);
+            g_free(as);
+            text = t3;
+        }
+    }
     gtk_label_set_text(GTK_LABEL(w->status_left), text);
     g_free(text);
     g_list_free_full(sel, g_object_unref);
@@ -1033,6 +1078,13 @@ static void update_info_pane(FmWindow *w)
 }
 
 /* ----------------------------------------------------------- activation */
+static void launch_default(FmWindow *w, GFile *f);
+
+void fm_window_launch_default(FmWindow *w, GFile *f)
+{
+    launch_default(w, f);
+}
+
 static void launch_default(FmWindow *w, GFile *f)
 {
     GError *err = NULL;
@@ -1080,6 +1132,10 @@ void fm_window_activate_info(FmWindow *w, FmTab *t, GFileInfo *info, gboolean ne
     {
         fm_window_open_dir(w, f, new_tab);
     }
+    else if (!fm_admin_mode() && fm_arch_activate(w, f, info, new_tab))
+    {
+        /* archives open as folders; text inside them opens in Neovim, the rest previews */
+    }
     else if (fm_admin_mode() && g_file_is_native(f) && fm_file_is_texty(info))
     {
         char *p = g_file_get_path(f);
@@ -1110,6 +1166,16 @@ static void cmd_open(gpointer d)
     for (GList *l = w->ctx_infos; l != NULL; l = l->next)
     {
         fm_window_activate_info(w, w->cur, l->data, FALSE);
+    }
+}
+
+static void cmd_open_archive(gpointer d)
+{
+    FmWindow *w = d;
+
+    if (w->ctx_files != NULL)
+    {
+        fm_arch_open_file(w, w->ctx_files->data, FALSE);
     }
 }
 
@@ -1170,6 +1236,10 @@ static void cmd_rename(gpointer d)
     }
     GFileInfo *info = w->ctx_infos->data;
 
+    if (w->cur != NULL && fm_arch_block(w, fm_tab_dir(w->cur)))
+    {
+        return;
+    }
     fm_sheet(w, "Rename", NULL, g_file_info_get_display_name(info), !fm_info_is_dir(info), NULL, btns,
              -1, on_rename_done, w);
 }
@@ -1224,6 +1294,10 @@ static void cmd_new_folder(gpointer d)
     FmWindow *w = d;
     static const char *const btns[] = { "Cancel", "Create", NULL };
 
+    if (w->cur != NULL && fm_arch_block(w, fm_tab_dir(w->cur)))
+    {
+        return;
+    }
     fm_sheet(w, "New Folder", NULL, "untitled folder", FALSE, NULL, btns, -1, on_new_folder_done, w);
 }
 
@@ -1242,6 +1316,10 @@ static void cmd_new_file(gpointer d)
     FmWindow *w = d;
     static const char *const btns[] = { "Cancel", "Create", NULL };
 
+    if (w->cur != NULL && fm_arch_block(w, fm_tab_dir(w->cur)))
+    {
+        return;
+    }
     fm_sheet(w, "New File", NULL, "untitled.txt", TRUE, NULL, btns, -1, on_new_file_done, w);
 }
 
@@ -1530,7 +1608,9 @@ void fm_window_context_menu(FmWindow *w, FmTab *t, GtkWidget *anchor, double x, 
             items[n++] = (FmMenuItem){ .label = "Move to Trash", .hint = "Delete", .cb = cmd_trash, .data = w };
             if (one && fm_file_is_archive(first))
             {
-                items[n++] = (FmMenuItem){ .label = "Extract Here", .cb = cmd_extract, .data = w, .separator = TRUE };
+                items[n++] = (FmMenuItem){ .label = "Open as Archive", .cb = cmd_open_archive, .data = w,
+                                           .separator = TRUE };
+                items[n++] = (FmMenuItem){ .label = "Extract Here", .cb = cmd_extract, .data = w };
             }
             items[n++] = (FmMenuItem){ .label = "Compress...", .cb = cmd_compress, .data = w,
                                        .separator = !(one && fm_file_is_archive(first)) };
@@ -2260,6 +2340,15 @@ static gboolean on_close_request(GtkWindow *win, gpointer data)
     return FALSE;
 }
 
+static gboolean startup_idle(gpointer data)
+{
+    if (g_list_find(all_windows, data) != NULL && !fm_admin_mode())
+    {
+        fm_arch_startup(data); /* unsaved archive edits from a crash, once per run */
+    }
+    return G_SOURCE_REMOVE;
+}
+
 FmWindow *fm_window_new(GtkApplication *app)
 {
     FmWindow *w = g_new0(FmWindow, 1);
@@ -2467,5 +2556,6 @@ FmWindow *fm_window_new(GtkApplication *app)
     all_windows = g_list_prepend(all_windows, w);
     fm_ops_set_notify(ops_changed);
     sync_prefs_widgets(w);
+    g_idle_add(startup_idle, w);
     return w;
 }

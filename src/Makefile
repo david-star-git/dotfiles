@@ -6,7 +6,7 @@
 CC      ?= cc
 CFLAGS  ?= -O2 -g
 CFLAGS  += -std=gnu11 -Wall -Wextra -Wno-unused-parameter
-PKGS    := gtk4-layer-shell-0 gtk4 gio-unix-2.0 json-glib-1.0
+PKGS    := gtk4-layer-shell-0 gtk4 gio-unix-2.0 json-glib-1.0 libarchive
 PKGCFLAGS := $(shell pkg-config --cflags $(PKGS))
 # gtk4-layer-shell must be linked before gtk4 (it hooks libwayland).
 PKGLIBS := $(shell pkg-config --libs $(PKGS))
@@ -52,6 +52,15 @@ $(BUILD)/convert_test: spotlight/convert_test.c spotlight/convert.c spotlight/co
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) $(shell pkg-config --cflags glib-2.0 json-glib-1.0) -o $@ spotlight/convert_test.c spotlight/convert.c $(shell pkg-config --libs glib-2.0 json-glib-1.0) -lm
 
+# Archive sessions: needs zip, unzip, 7z, bsdtar, python3 to build fixtures. Not part of `make test`
+# because it kills processes on purpose and takes a minute: make archive-test
+$(BUILD)/arcore_test: files/test/arcore_test.c files/arcore.c files/arcore.h
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $(shell pkg-config --cflags glib-2.0 libarchive) -o $@ files/test/arcore_test.c files/arcore.c $(shell pkg-config --libs glib-2.0 libarchive)
+
+archive-test: $(BUILD)/arcore_test
+	@$(BUILD)/arcore_test
+
 test: $(BUILD)/ics_test $(BUILD)/convert_test
 	@$(BUILD)/convert_test
 	@echo "built $(BUILD)/ics_test (usage: ics_test FILE.ics FROM TO)"
@@ -63,4 +72,4 @@ install: all
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all install clean test
+.PHONY: all install clean test archive-test

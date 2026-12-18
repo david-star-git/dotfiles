@@ -2,6 +2,11 @@
  * over the window, arrows move through the folder, Space or Escape closes. */
 #include "fm.h"
 
+#include "arcore.h"
+#include <dirent.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+
 #include <string.h>
 
 #define QL_TEXT_MAX 65536
@@ -241,6 +246,296 @@ static gboolean is_text_type(const char *ct)
     return g_str_has_prefix(ct, "text/");
 }
 
+/* ---------------------------------------------- archive and folder listings */
+typedef struct
+{
+    Ql *q;
+    guint gen;
+    GCancellable *cancel;
+    char *path;
+    gboolean dir;
+    char *text;
+} ListReq;
+
+typedef struct
+{
+    gint64 budget;
+    gint64 until;
+    gint64 files;
+    gint64 dirs;
+    gint64 bytes;
+    gboolean cut;
+} Walk;
+
+static void walk_dir(const char *path, Walk *wk)
+{
+    DIR *d = opendir(path);
+    struct dirent *de;
+
+    if (d == NULL)
+    {
+        return;
+    }
+    while ((de = readdir(d)) != NULL)
+    {
+        struct stat st;
+
+        if (strcmp(de->d_name, ".") == 0 || strcmp(de->d_name, "..") == 0)
+        {
+            continue;
+        }
+        if (wk->budget-- <= 0 || g_get_monotonic_time() > wk->until)
+        {
+            wk->cut = TRUE;
+            break;
+        }
+        if (fstatat(dirfd(d), de->d_name, &st, AT_SYMLINK_NOFOLLOW) != 0)
+        {
+            continue;
+        }
+        if (S_ISDIR(st.st_mode))
+        {
+            char *c = g_build_filename(path, de->d_name, NULL);
+
+            wk->dirs++;
+            walk_dir(c, wk);
+            g_free(c);
+        }
+        else
+        {
+            wk->files++;
+            wk->bytes += st.st_size;
+        }
+        if (wk->cut)
+        {
+            break;
+        }
+    }
+    closedir(d);
+}
+
+typedef struct
+{
+    char *name;
+    gint64 size;
+    gboolean dir;
+} Row;
+
+static int cmp_row(gconstpointer a, gconstpointer b)
+{
+    const Row *x = *(Row *const *)a;
+    const Row *y = *(Row *const *)b;
+
+    if (x->dir != y->dir)
+    {
+        return x->dir ? -1 : 1;
+    }
+    return g_utf8_collate(x->name, y->name);
+}
+
+static void rows_text(GString *out, GPtrArray *rows, guint max)
+{
+    guint shown = MIN(rows->len, max);
+    int width = 0;
+
+    for (guint i = 0; i < shown; i++)
+    {
+        Row *r = g_ptr_array_index(rows, i);
+        int n = (int)g_utf8_strlen(r->name, -1) + (r->dir ? 1 : 0);
+
+        width = MAX(width, MIN(n, 70));
+    }
+    for (guint i = 0; i < shown; i++)
+    {
+        Row *r = g_ptr_array_index(rows, i);
+        char *sz = r->dir ? g_strdup("") : fm_format_size(r->size);
+        int n = (int)g_utf8_strlen(r->name, -1) + (r->dir ? 1 : 0);
+
+        g_string_append_printf(out, "%s%s%*s  %s\n", r->name, r->dir ? "/" : "", MAX(0, width - n), "", sz);
+        g_free(sz);
+    }
+    if (rows->len > shown)
+    {
+        g_string_append_printf(out, "\n... and %u more not shown\n", rows->len - shown);
+    }
+}
+
+static void row_free(gpointer p)
+{
+    Row *r = p;
+
+    g_free(r->name);
+    g_free(r);
+}
+
+static char *plural(gint64 n, const char *one, const char *many)
+{
+    return g_strdup_printf("%" G_GINT64_FORMAT " %s", n, n == 1 ? one : many);
+}
+
+static char *build_dir_text(const char *path)
+{
+    GPtrArray *rows = g_ptr_array_new_with_free_func(row_free);
+    GDir *d = g_dir_open(path, 0, NULL);
+    const char *n;
+    Walk wk = { .budget = 30000, .until = g_get_monotonic_time() + 1200 * 1000 };
+    GString *out = g_string_new(NULL);
+    char *a;
+    char *b;
+    char *sz;
+
+    if (d == NULL)
+    {
+        g_ptr_array_free(rows, TRUE);
+        g_string_free(out, TRUE);
+        return g_strdup("Can't read this folder");
+    }
+    while ((n = g_dir_read_name(d)) != NULL)
+    {
+        struct stat st;
+        char *full = g_build_filename(path, n, NULL);
+        Row *r;
+
+        if (lstat(full, &st) == 0)
+        {
+            r = g_new0(Row, 1);
+            r->name = g_filename_display_name(n);
+            r->dir = S_ISDIR(st.st_mode);
+            r->size = st.st_size;
+            g_ptr_array_add(rows, r);
+        }
+        g_free(full);
+    }
+    g_dir_close(d);
+    walk_dir(path, &wk);
+    a = plural(wk.files, "file", "files");
+    b = plural(wk.dirs, "folder", "folders");
+    sz = fm_format_size(wk.bytes);
+    g_string_append_printf(out, "%s%s, %s\n%s in total%s\n\n", wk.cut ? "At least " : "", a, b, sz,
+                           wk.cut ? " so far (large folder, scan stopped early)" : "");
+    g_free(a);
+    g_free(b);
+    g_free(sz);
+    g_ptr_array_sort(rows, cmp_row);
+    if (rows->len == 0)
+    {
+        g_string_append(out, "Empty folder\n");
+    }
+    rows_text(out, rows, 400);
+    g_ptr_array_free(rows, TRUE);
+    return g_string_free(out, FALSE);
+}
+
+static char *build_archive_text(const char *path)
+{
+    GError *err = NULL;
+    ArcListing *l = arc_list(path, 500, 1500, &err);
+    GString *out = g_string_new(NULL);
+    GPtrArray *rows;
+    char *a;
+    char *b;
+    char *sz;
+
+    if (l == NULL)
+    {
+        char *m = g_strdup_printf("Can't read this archive: %s", err != NULL ? err->message : "unknown format");
+
+        g_clear_error(&err);
+        g_string_free(out, TRUE);
+        return m;
+    }
+    a = plural(l->n_files, "file", "files");
+    b = plural(l->n_dirs, "folder", "folders");
+    sz = fm_format_size(l->total_size);
+    g_string_append_printf(out, "%s%s%s%s\n%s%s%s, %s unpacked\n", l->format != NULL ? l->format : "archive",
+                           l->filter != NULL ? " (" : "", l->filter != NULL ? l->filter : "",
+                           l->filter != NULL ? ")" : "", l->complete ? "" : "At least ", a, "", sz);
+    g_string_append_printf(out, "%s\n", b);
+    if (l->encrypted)
+    {
+        g_string_append(out, "\nPassword protected: Files cannot open this archive.\n");
+    }
+    if (!l->complete)
+    {
+        g_string_append(out, "\nLarge archive, the scan stopped early. Counts are a minimum.\n");
+    }
+    g_string_append_c(out, '\n');
+    rows = g_ptr_array_new_with_free_func(row_free);
+    for (guint i = 0; i < l->ents->len; i++)
+    {
+        ArcListEnt *e = g_ptr_array_index(l->ents, i);
+        Row *r = g_new0(Row, 1);
+
+        r->name = g_strdup(e->path);
+        r->size = e->size;
+        r->dir = e->type == 'd';
+        g_ptr_array_add(rows, r);
+    }
+    rows_text(out, rows, 500);
+    if (l->truncated && l->ents->len >= 500)
+    {
+        g_string_append_printf(out, "\n... and more (the list shows the first 500 entries)\n");
+    }
+    g_ptr_array_free(rows, TRUE);
+    g_free(a);
+    g_free(b);
+    g_free(sz);
+    arc_listing_free(l);
+    return g_string_free(out, FALSE);
+}
+
+static void list_thread(GTask *task, gpointer src, gpointer data, GCancellable *c)
+{
+    ListReq *lr = data;
+
+    lr->text = lr->dir ? build_dir_text(lr->path) : build_archive_text(lr->path);
+    g_task_return_boolean(task, TRUE);
+}
+
+static void on_list_done(GObject *src, GAsyncResult *res, gpointer data)
+{
+    ListReq *lr = data;
+
+    if (!g_cancellable_is_cancelled(lr->cancel) && lr->q->gen == lr->gen && lr->q->backdrop != NULL)
+    {
+        GtkWidget *tv = gtk_text_view_new();
+        GtkWidget *sw = gtk_scrolled_window_new();
+
+        gtk_text_view_set_editable(GTK_TEXT_VIEW(tv), FALSE);
+        gtk_text_view_set_cursor_visible(GTK_TEXT_VIEW(tv), FALSE);
+        gtk_text_view_set_monospace(GTK_TEXT_VIEW(tv), TRUE);
+        gtk_text_view_set_left_margin(GTK_TEXT_VIEW(tv), 14);
+        gtk_text_view_set_right_margin(GTK_TEXT_VIEW(tv), 14);
+        gtk_text_view_set_top_margin(GTK_TEXT_VIEW(tv), 10);
+        gtk_text_view_set_bottom_margin(GTK_TEXT_VIEW(tv), 10);
+        gtk_widget_set_focusable(tv, FALSE);
+        gtk_widget_add_css_class(tv, "ql-text");
+        gtk_text_buffer_set_text(gtk_text_view_get_buffer(GTK_TEXT_VIEW(tv)), lr->text, -1);
+        gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(sw), tv);
+        gtk_widget_set_focusable(sw, FALSE);
+        body_set(lr->q, sw);
+    }
+    g_object_unref(lr->cancel);
+    g_free(lr->path);
+    g_free(lr->text);
+    g_free(lr);
+}
+
+static void start_list(Ql *q, const char *path, gboolean dir)
+{
+    ListReq *lr = g_new0(ListReq, 1);
+    GTask *t = g_task_new(NULL, NULL, on_list_done, lr);
+
+    lr->q = q;
+    lr->gen = q->gen;
+    lr->cancel = g_object_ref(q->cancel);
+    lr->path = g_strdup(path);
+    lr->dir = dir;
+    g_task_set_task_data(t, lr, NULL);
+    g_task_run_in_thread(t, list_thread);
+    g_object_unref(t);
+}
+
 static void ql_load(Ql *q)
 {
     GFileInfo *info = q->info;
@@ -292,11 +587,26 @@ static void ql_load(Ql *q)
     show_icon(q, NULL); /* shown until the real preview arrives */
     if (fm_info_is_dir(info))
     {
+        char *dp = f != NULL && g_file_is_native(f) ? g_file_get_path(f) : NULL;
+
         show_icon(q, NULL);
+        if (dp != NULL)
+        {
+            start_list(q, dp, TRUE);
+        }
+        g_free(dp);
     }
     else if (fm_thumb_possible(info))
     {
         q->thumb = fm_thumb_get(info, 1024, on_big_thumb, q);
+    }
+    else if (f != NULL && g_file_is_native(f) && fm_file_is_archive(info) &&
+             arc_name_browsable(g_file_info_get_name(info)))
+    {
+        char *ap = g_file_get_path(f);
+
+        start_list(q, ap, FALSE);
+        g_free(ap);
     }
     else if (f != NULL && is_text_type(ct))
     {

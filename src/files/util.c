@@ -144,6 +144,12 @@ char *fm_file_path_or_uri(GFile *f)
 
 char *fm_display_path(GFile *f)
 {
+    char *arch = fm_arch_display_path(f);
+
+    if (arch != NULL)
+    {
+        return arch;
+    }
     char *p = g_file_get_path(f);
 
     if (p == NULL)

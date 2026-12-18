@@ -170,6 +170,7 @@ static void on_startup(GApplication *app, gpointer data)
 {
     fm_prefs_load();
     mg_style_init("files.css");
+    fm_arch_init();
     if (fm_admin_mode())
     {
         fm_admin_startup(); /* no hold, no D-Bus name: closes with its last window */
@@ -190,6 +191,7 @@ int main(int argc, char **argv)
     g_signal_connect(the_app, "command-line", G_CALLBACK(on_command_line), NULL);
     int rc = g_application_run(G_APPLICATION(the_app), argc, argv);
 
+    fm_arch_flush_all(); /* edits made inside archives go in before we exit */
     fm_prefs_save();
     g_object_unref(the_app);
     return rc;

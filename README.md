@@ -248,6 +248,27 @@ default folder handler (`xdg-open`, "show in folder" through the
   merge created.
 - Drag and drop works inside Files and to other apps (GIMP and friends).
 - Devices come from udisks2 and GVfs (`gvfs`, `gvfs-mtp`, `gvfs-smb`).
+- Archives open like folders. Double click (or Return) on a zip, jar, war, apk, whl, xpi, vsix, tar,
+  tar.gz, tar.bz2, tar.xz, tar.zst, 7z, rar, iso, deb, rpm, cab, cpio or `.daedalus` file and the tab
+  shows what is inside; the path bar reads `Documents > project.zip > src`, and Up at the top
+  goes to the folder the archive is in. Behind the scenes the archive is unpacked into a staging
+  folder (`~/.local/state/macglass/archives`) and everything you already know (copy, move, rename,
+  drag and drop, thumbnails, Quick Look) works on it. Zip family, tar family (keeping its
+  compression) and 7z can be edited: changes are written back about 5 seconds after you stop
+  changing things, and again on quit. Text files inside open in Neovim (so editing works with a
+  plain double click); images and other files only preview with Space. rar, iso, deb, rpm, cab and
+  cpio are browse only, as are archives with duplicate names, hard links, special files or names
+  that would escape the folder (the status bar says why). Password protected archives are refused.
+  Saving is built not to lose files: the new archive is written next to the old one, read back
+  completely and compared with your files, the old archive is kept in
+  `~/.local/share/macglass/archive-backups/` (newest 10 per archive), and only then is it swapped in with a
+  single rename. If the archive was changed by something else while you edited, nothing is
+  overwritten: your edits go to `name (edited).zip`. If Files is killed or the machine loses
+  power, the unsaved edits stay in the staging folder and the next start offers to save them,
+  keep them as a folder or set them aside. Zip entries are written deflated, so entries that were stored
+  uncompressed become compressed, and signatures (jar, apk) no longer match after an edit.
+  Extra extensions to try as archives go into `~/.config/macglass/archive-formats.conf`, one per
+  line. `make archive-test` runs the archive tests (crash injection, random kills, hostile archives).
 - Network: servers live in their own sidebar section below Devices. Ctrl+K or
   "Add Server..." opens the dialog: a display name, SFTP (over SSH) or FTP, address,
   port, user and an optional start folder. SFTP sign-in is one of: your ssh-agent and
